@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/icon.png"><title>تحميل فيديو</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceff1,#0f1416);--card:light-dark(#fff,#1a2124);--ink:light-dark(#12191c,#edf2f3);--mute:light-dark(#566469,#97a6ab);--line:light-dark(#d5dcdf,#2c363a);--go:light-dark(#1d4ed8,#82aaff);--deep:light-dark(#1e3a8a,#5b8af0);--on:light-dark(#fff,#0b1730);--bad:light-dark(#b42318,#ff9d92)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;padding:20px}
+h1{font-size:18px;line-height:1.5;margin:0 0 14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+dl{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 16px}dl div{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:54px}dl div+div{border-top:1px solid var(--line)}
+dt{color:var(--mute)}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}#dir{direction:ltr;overflow-wrap:anywhere;font-weight:400;line-height:1.35;padding:6px 0}
+button,select{font:inherit;color:inherit;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background-color:var(--bg);cursor:pointer}select option{background:var(--card)}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}button:disabled{opacity:.55;cursor:default}
+#err{color:var(--bad);margin:12px 0 0;overflow-wrap:anywhere}#err:empty{display:none}
+footer{display:flex;gap:10px;margin-top:auto;padding-top:16px}footer button{height:46px;flex:1;background:var(--card)}#ok{flex:2;background:var(--go);color:var(--on);border-color:var(--go);font-weight:700}[hidden]{display:none!important}
+[dir=rtl] :is(h1,#dir){text-align:right}[dir=ltr] :is(h1,#dir){text-align:left}
+select{appearance:none;padding-inline:16px 38px;background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(-45deg,#0000 50%,currentColor 50%);background-size:6px 6px;background-repeat:no-repeat;background-position:right 22px center,right 16px center}[dir=rtl] select{background-position:left 16px center,left 22px center}
+#ok:hover:not(:disabled){background:var(--deep);border-color:var(--deep);filter:none}</style></head><body>
+<h1 id="title" dir="auto">بجيب معلومات الفيديو</h1>
+<dl><div><dt>المساحة</dt><dd id="size" role="status">بحسبها...</dd></div>
+<div><dt>الجودة</dt><dd id="res"></dd><select id="q" aria-label="غيّر الجودة"><option value="best">أعلى جودة</option><option value="1080">جودة 1080</option><option value="720">جودة 720</option><option value="480">جودة 480</option><option value="mp3">صوت بس MP3</option></select></div>
+<div id="durRow" hidden><dt>المدة</dt><dd id="dur"></dd></div>
+<div><dt>المكان</dt><dd id="dir"></dd><button id="pick">غيّر المكان</button></div></dl>
+<p id="err" role="alert"></p>
+<footer><button id="ok">حمّل</button><button id="retry" hidden>جرّب تاني</button><button id="no">لأ، إلغاء</button></footer>
+<script src="/i18n.js"></script><script>
+tr(document.documentElement);
+const $=id=>document.getElementById(id),id=location.search.slice(1);let turn=0;
+const post=async(a,b={})=>{const r=await fetch('/api/'+a,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,...b})});const d=await r.json();if(!r.ok)throw Error(d.error);return d};
+const fail=e=>{$('err').textContent=E(e.message)==='Failed to fetch'?T('الأداة مقفولة. شغّلها من أيقونة Azouz Downloader وابعت الفيديو تاني.'):E(e.message)};
+const mb=n=>n>=1e9?(n/1e9).toFixed(2)+T(' جيجا'):(n/1e6).toFixed(1)+T(' ميجا');
+const time=s=>{s=Math.round(s);return[s/3600,s%3600/60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':').replace(/^00:/,'')};
+async function load(retry){
+  const t=++turn;$('err').textContent='';$('retry').hidden=true;$('size').textContent=T('بحسبها...');$('res').textContent='';
+  try{const d=await post('info',{quality:$('q').value,retry});if(t!==turn)return;
+    $('title').textContent=document.title=d.title;
+    $('size').textContent=d.count>1?T('قايمة فيها ')+d.count+T(' فيديو'):d.size?(d.approx?T('حوالي '):'')+mb(d.size):T('الموقع مش محددها');
+    $('res').textContent=$('q').value==='mp3'?T('صوت بس'):d.height?Math.min(d.width||d.height,d.height)+'p'+(d.fps>30?T(' بسرعة ')+Math.round(d.fps)+T(' إطار'):''):d.direct?T('الملف الأصلي'):'';
+    $('q').hidden=!!d.direct;$('durRow').hidden=!d.duration;if(d.duration)$('dur').textContent=time(d.duration);
+  }catch(e){if(t!==turn)return;$('size').textContent=T('مش معروفة');$('retry').hidden=false;fail(e)}}
+$('q').onchange=()=>load();$('retry').onclick=()=>load(true);
+$('pick').onclick=async()=>{$('pick').disabled=true;$('err').textContent='';try{$('dir').textContent=(await post('pick')).dir}catch(e){fail(e)}$('pick').disabled=false};
+$('ok').onclick=async()=>{$('ok').disabled=true;try{await post('accept',{quality:$('q').value});close()}catch(e){fail(e);$('ok').disabled=false}};
+$('no').onclick=()=>post('cancel').catch(()=>{}).then(()=>close());
+onkeydown=e=>{if(e.key==='Escape')$('no').click()};
+post('peek').then(d=>{$('title').textContent=d.title;$('q').value=d.quality;$('dir').textContent=d.dir;load();$('ok').focus()},e=>{fail(e);$('size').textContent='';$('ok').disabled=$('pick').disabled=true});
+</script></body></html>

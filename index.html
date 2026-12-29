@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/icon.png"><title>عزوز داونلودر</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceff1,#0f1416);--card:light-dark(#fff,#1a2124);--ink:light-dark(#12191c,#edf2f3);--mute:light-dark(#566469,#97a6ab);--line:light-dark(#d5dcdf,#2c363a);--go:light-dark(#1d4ed8,#82aaff);--deep:light-dark(#1e3a8a,#5b8af0);--on:light-dark(#fff,#0b1730);--ok:light-dark(#0f766e,#4fd1bd);--bad:light-dark(#b42318,#ff9d92)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif}
+main{max-width:920px;margin:auto;padding:40px 20px}header{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}h1{font-size:34px;line-height:1.2;margin:0;font-weight:700}
+#sum{color:var(--mute);margin:4px 0 0;font-variant-numeric:tabular-nums}
+button,select,textarea{font:inherit;color:inherit;border:0;background:none}button,select{cursor:pointer;border-radius:10px;height:44px;padding:0 16px}select option{background:var(--card)}
+form{display:flex;gap:8px;margin:28px 0 20px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;align-items:center;transition:border-color .15s}form:focus-within{border-color:var(--go)}
+textarea{flex:1;min-width:0;direction:ltr;text-align:left;resize:none;height:44px;padding:9px 12px;outline:0;field-sizing:content;min-height:44px;max-height:180px}
+form select{background-color:var(--bg)}.main{background:var(--go);color:var(--on);font-weight:700;padding:0 28px}button:hover{filter:brightness(1.08)}button:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}textarea:focus-visible{outline:0}
+.note{color:var(--bad);margin:0 0 14px}.note:empty{display:none}ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center}
+.t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b{display:flex;gap:6px;grid-row:span 2}
+.b button{width:44px;padding:0;display:grid;place-items:center;background:var(--bg)}.b svg{width:18px;height:18px;fill:currentColor}
+.s{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.error .s{color:var(--bad)}.done .s{color:var(--ok)}
+progress{grid-column:1/-1;width:100%;height:8px;margin-top:10px;appearance:none;border:0;border-radius:4px;overflow:hidden}
+progress::-webkit-progress-bar{background:var(--bg)}progress::-webkit-progress-value{background:var(--go);border-radius:4px;transition:width .9s linear}.paused progress::-webkit-progress-value,.error progress::-webkit-progress-value{background:var(--mute)}.done progress{display:none}
+.done .t{cursor:pointer}.done .t:hover{color:var(--go)}.t button{all:unset;cursor:pointer;display:block;width:100%;overflow:hidden;text-overflow:ellipsis}.t button:focus-visible{outline:2px solid var(--go);border-radius:4px}
+#menu{position:fixed;inset:auto;margin:0;padding:6px;min-width:210px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0004}#menu button{display:block;width:100%;height:40px;text-align:start;padding:0 12px;border-radius:8px}#menu button:hover,#menu button:focus-visible{background:var(--bg)}#menu .del{color:var(--bad)}
+.empty{color:var(--mute);border:1px dashed var(--line);border-radius:14px;padding:44px 20px;text-align:center;margin:0}[hidden]{display:none!important}
+@media(max-width:600px){main{padding:24px 14px}form{flex-wrap:wrap}textarea{flex:1 0 100%}form select,.main{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[dir=rtl] .t{text-align:right}[dir=ltr] .t{text-align:left}
+select{appearance:none;padding-inline:16px 38px;background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(-45deg,#0000 50%,currentColor 50%);background-size:6px 6px;background-repeat:no-repeat;background-position:right 22px center,right 16px center}[dir=rtl] select{background-position:left 16px center,left 22px center}
+header>div:last-child{display:flex;gap:8px}header button{background:var(--card);border:1px solid var(--line)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:24px;width:min(520px,92vw)}dialog::backdrop{background:#0007}h2{margin:0 0 12px;font-size:20px}ol{margin:0;padding-inline-start:22px}dialog li{display:list-item;border:0;padding:0;margin:0 0 12px}code{display:block;direction:ltr;text-align:start;user-select:all;background:var(--bg);border-radius:8px;padding:8px 12px;margin-top:6px;overflow-wrap:anywhere}dialog p{margin:0 0 14px}#extOpen{width:100%}#by{flex-basis:100%;width:100%;margin:0 0 6px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px}#by b{color:var(--ink)}#steps{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;margin:0 0 14px}dialog .or{margin:14px 0 0}.copy{display:flex;gap:8px;margin-top:6px}.copy code{flex:1;min-width:0;margin:0}.copy button{flex:none;min-width:112px;border:1px solid var(--line)}#howOk{width:100%}dialog ol{margin-top:16px}#extState{color:var(--ok);font-weight:600}#extState:empty{display:none}#howOk{background-color:var(--bg)}
+footer{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:center;margin-top:36px;color:var(--mute);font-size:14px}footer a{color:var(--go)}#mail{direction:ltr}footer button{height:30px;padding:0 12px;font-size:13px;background:var(--card);border:1px solid var(--line)}
+.main:hover:not(:disabled){background:var(--deep);filter:none}</style></head><body><main>
+<header><div><h1>عزوز داونلودر</h1><p id="sum"></p></div><div><button id="lang" lang="en">English</button><button id="ext">زرار المتصفح</button><button id="folder">افتح فولدر التحميلات</button></div></header>
+<form><textarea id="url" rows="1" required aria-label="لينكات الفيديوهات" placeholder="https://"></textarea>
+<select id="q" aria-label="الجودة"><option value="best">أعلى جودة</option><option value="1080">جودة 1080</option><option value="720">جودة 720</option><option value="480">جودة 480</option><option value="mp3">صوت بس MP3</option></select>
+<button class="main">حمّل</button></form>
+<p class="note" id="msg" role="status"></p><p class="note" id="engine"></p>
+<ul id="list"></ul><p class="empty" id="empty">الصق لينك فوق، أو كذا لينك كل واحد في سطر.</p>
+<footer><p id="by"><b>م. مصطفى عزوز</b> <span>ادعوا لوالدي ولموتى المسلمين بالرحمة</span></p><span>عندك مشكلة أو اقتراح؟ كلّمني:</span> <a id="mail"></a> <button id="mailCopy">نسخ</button> <a id="tg" target="_blank" rel="noopener" hidden>تليجرام</a></footer></main><dialog id="how"><h2>زرار التحميل فوق الفيديوهات</h2><p>آخر خطوة، بتتعمل مرة واحدة. المتصفح بيطلب موافقتك عشان يضيف الزرار.</p><button class="main" id="extOpen">افتح صفحة الإضافات</button><p class="or">لو الصفحة مفتحتش، انسخ الرابط ده والصقه فوق في Chrome ودوس Enter:</p><div class="copy"><code>chrome://extensions</code><button>انسخ الرابط</button></div><ol><li>فعّل مفتاح Developer mode من فوق.</li><li>دوس زرار Load unpacked اللي هيظهر.</li><li>انسخ المسار ده، والصقه في خانة Folder ودوس Select Folder.<div class="copy"><code id="extPath"></code><button>انسخ المسار</button></div></li></ol><img id="steps" src="/steps.png" width="620" height="206" alt="صورة بتوضح مكان الخطوات"><p id="extState" role="status"></p><button id="howOk">بعدين</button></dialog><div id="menu" popover role="menu"></div><script src="/i18n.js"></script><script>
+tr(document.documentElement);
+const $=id=>document.getElementById(id),rows=new Map();
+const post=async(a,b={})=>{const r=await fetch('/api/'+a,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw Error(d.error);return d};
+const mb=n=>n>=1e9?(n/1e9).toFixed(2)+T(' جيجا'):(n/1e6).toFixed(1)+T(' ميجا');
+const time=s=>s>=3600?Math.floor(s/3600)+T(' س ')+Math.floor(s%3600/60)+T(' د'):s>=60?Math.floor(s/60)+T(' د ')+Math.floor(s%60)+T(' ث'):Math.ceil(s)+T(' ث');
+const act=(a,id)=>post(a,{id}).then(()=>{$('msg').textContent='';return draw()},e=>$('msg').textContent=E(e.message));
+function openMenu(e,li,id){
+  const m=$('menu'),done=li.className==='done',add=(text,fn,c='')=>{const b=document.createElement('button');b.textContent=text;b.className=c;b.role='menuitem';b.onclick=()=>{m.hidePopover();fn()};m.append(b)};
+  m.replaceChildren();
+  if(done){add(T('شغّل'),()=>act('play',id));add(T('افتح مكان الملف'),()=>act('reveal',id));add(T('شيل من القايمة بس'),()=>act('remove',id));
+    add(T('امسح الملف'),()=>{if(confirm(T('تمسح الملف من جهازك؟ هيروح لسلة المحذوفات.')))act('trash',id)},'del')}
+  else{const go=li.querySelector('.go');add(go.title,()=>go.click());add(T('شيل التحميل'),()=>li.querySelector('.x').click(),'del')}
+  m.showPopover();
+  const r=e.target.getBoundingClientRect(),x=e.clientX||r.left,y=e.clientY||r.bottom;
+  m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
+  m.firstChild.focus()}
+$('menu').onkeydown=e=>{const d={ArrowDown:1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const b=[...$('menu').children];b[(b.indexOf(document.activeElement)+d+b.length)%b.length].focus()};
+function row(j){
+  const li=document.createElement('li');li.innerHTML='<div class="t" dir="auto"></div><div class="b"><button class="go"></button><button class="x" aria-label="شيل" title="شيل"><svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg></button></div><div class="s"></div><progress max="100" aria-label="نسبة التحميل"></progress>';
+  li.querySelector('.go').onclick=e=>act(e.currentTarget.dataset.a,j.id);
+  li.querySelector('.x').onclick=()=>{if(li.className==='done'||confirm(T('تشيل التحميل ده وتمسح الجزء اللي نزل؟')))act('remove',j.id)};
+  li.onclick=e=>{if(li.className==='done'&&!e.target.closest('.b'))act('play',j.id)};
+  li.oncontextmenu=e=>{e.preventDefault();openMenu(e,li,j.id)};
+  tr(li);$('list').prepend(li);rows.set(j.id,li);return li}
+async function draw(){
+  let d;try{d=await(await fetch('/api/jobs')).json()}catch{$('engine').textContent=T('البرنامج مقفول. افتحه من تاني.');return}
+  if($('extPath').textContent!==d.extension)$('extPath').textContent=d.extension;
+  $('ext').hidden=d.linked;
+  if(d.linked){if($('how').open){$('extState').textContent=T('الزرار اتضاف وشغال. افتح أي فيديو وجرّبه.');$('howOk').textContent=T('تمام')}}
+  else if(!localStorage.howSeen){localStorage.howSeen=1;$('how').showModal()}
+  $('engine').textContent=d.engine?'':T('محرك المواقع مش متثبت، فاللينكات المباشرة بس هي اللي هتشتغل. اقفل البرنامج من جنب الساعة وافتحه تاني.');
+  const on=d.jobs.filter(j=>j.status==='running');$('sum').textContent=on.length?T('شغال دلوقتي ')+on.length+T('، بسرعة ')+mb(on.reduce((a,j)=>a+(j.speed||0),0))+T(' في الثانية'):T('مفيش تحميلات شغالة');
+  $('empty').hidden=d.jobs.length>0;
+  for(const[id,li]of rows)if(!d.jobs.some(j=>j.id===id)){li.remove();rows.delete(id)}
+  for(const j of d.jobs){const li=rows.get(j.id)||row(j),go=li.querySelector('.go'),run=['running','queued'].includes(j.status);
+    if(li.className!==j.status)li.className=j.status;const t=li.querySelector('.t');if(t.dataset.k!==j.status+j.title){t.dataset.k=j.status+j.title;t.title=j.status==='done'?T('دوس للتشغيل: ')+j.title:j.title;if(j.status==='done'){const b=document.createElement('button');b.textContent=j.title;t.replaceChildren(b)}else t.textContent=j.title}
+    go.hidden=j.status==='done';const a=run?'pause':'resume';if(go.dataset.a!==a){go.dataset.a=a;go.title=go.ariaLabel=run?T('إيقاف'):T('استكمال');go.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(run?'M6 5h4v14H6zM14 5h4v14h-4z':'M7 4.500v15l12-7.500z')+'"/></svg>'}
+    li.querySelector('progress').value=j.percent||0;
+    const pc=T('نزل ')+(j.percent||0).toFixed(1)+'%'+(j.total?T(' من ')+mb(j.total):'');
+    li.querySelector('.s').textContent={queued:T('في الانتظار'),done:T('اكتمل')+(j.total?T('، ')+mb(j.total):''),error:E(j.error),paused:T('متوقف، ')+pc,
+      running:pc+(j.speed?T('، بسرعة ')+mb(j.speed)+T(' في الثانية'):'')+(j.eta?T('، فاضل ')+time(j.eta):'')}[j.status]+(j.noResume&&j.status!=='done'?T('، الموقع ده مش بيدعم الاستكمال'):'')}
+}
+document.forms[0].onsubmit=async e=>{e.preventDefault();$('msg').textContent='';const bad=[],urls=$('url').value.split(/\s+/).filter(Boolean);
+  if(urls.length===1){try{const{id}=await post('prepare',{url:urls[0],quality:$('q').value});
+    if(open('/confirm?'+id,'_blank','popup,width=540,height=500'))$('url').value='';else $('msg').textContent=T('المتصفح منع شباك التأكيد. اسمح بالـ popups للصفحة دي وجرّب تاني.')}catch(e){$('msg').textContent=E(e.message)}return}
+  for(const url of urls)await post('add',{url,quality:$('q').value}).catch(()=>bad.push(url));
+  $('url').value=bad.join('\n');if(bad.length)$('msg').textContent=T('فيه لينكات مش صحيحة، راجعها. لازم تبدأ بـ https وتكون كاملة.');draw()};
+$('url').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.forms[0].requestSubmit()}};
+const MAIL='mostafa.azouz415@gmail.com',TELEGRAM=''; // Telegram username without @; empty hides the link
+$('mail').textContent=MAIL;$('mail').href='mailto:'+MAIL+'?subject=Azouz%20Downloader';$('mailCopy').onclick=()=>navigator.clipboard.writeText(MAIL).then(()=>$('mailCopy').textContent=T('اتنسخ'));
+if(TELEGRAM){$('tg').href='https://t.me/'+TELEGRAM;$('tg').hidden=false}
+$('lang').textContent=EN?'عربي':'English';$('lang').lang=EN?'ar':'en';$('lang').onclick=()=>post('lang',{lang:EN?'ar':'en'}).then(()=>location.reload(),e=>$('msg').textContent=E(e.message));
+$('ext').onclick=()=>$('how').showModal();$('howOk').onclick=()=>$('how').close();for(const b of document.querySelectorAll('.copy button'))b.onclick=()=>navigator.clipboard.writeText(b.previousElementSibling.textContent).then(()=>{const old=b.textContent,ok=T('اتنسخ');if(old===ok)return;b.textContent=ok;setTimeout(()=>b.textContent=old,2000)},()=>getSelection().selectAllChildren(b.previousElementSibling));
+$('extOpen').onclick=()=>{post('extension').catch(e=>$('extState').textContent=E(e.message))};
+$('folder').onclick=()=>post('folder');draw();setInterval(draw,1000);
+</script></body></html>

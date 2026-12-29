@@ -1,0 +1,11 @@
+# personal data and downloads
+/downloads/
+/.partial/
+/.window/
+/jobs.json*
+/settings.json
+# engine (setup.ps1 fetches it) and build output
+/bin/
+/dist/
+*.exe
+*.log

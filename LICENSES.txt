@@ -1,0 +1,4 @@
+This program bundles, unmodified:
+- yt-dlp (Unlicense; the Windows build includes GPLv3+ parts): https://github.com/yt-dlp/yt-dlp
+- FFmpeg (GPLv3), built by https://github.com/yt-dlp/FFmpeg-Builds , source: https://ffmpeg.org
+- Node.js (MIT): https://github.com/nodejs/node

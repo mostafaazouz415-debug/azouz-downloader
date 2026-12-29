@@ -1,0 +1,35 @@
+// Arabic is the source text; this maps it to English. test.js fails if a string is missing.
+const WORDS = {
+  ' إطار': ' fps', ' بسرعة ': ', ', ' ث': 's', ' جيجا': ' GB', ' د ': 'm ', ' د': 'm', ' س ': 'h ', ' في الثانية': '/s', ' فيديو': ' videos', ' من ': ' of ', ' ميجا': ' MB', '، ': ', ',
+  '، الموقع ده مش بيدعم الاستكمال': ', this site does not support resuming', '، بسرعة ': ', ', '، فاضل ': ', time left ', 'إيقاف': 'Pause', 'استكمال': 'Resume', 'افتح مكان الملف': 'Show in folder', 'اكتمل': 'Done',
+  'البرنامج مقفول. افتحه من تاني.': 'The program is closed. Open it again.', 'زرار المتصفح': 'Browser button', 'زرار التحميل فوق الفيديوهات': 'Download button over videos', 'آخر خطوة، بتتعمل مرة واحدة. المتصفح بيطلب موافقتك عشان يضيف الزرار.': 'One last step, done once. The browser needs your approval to add the button.', 'افتح صفحة الإضافات': 'Open the extensions page', 'صورة بتوضح مكان الخطوات': 'Picture showing where each step is', 'م. مصطفى عزوز': 'Eng. Mostafa Azouz', 'ادعوا لوالدي ولموتى المسلمين بالرحمة': 'Please pray for mercy for my father and all departed Muslims', 'انسخ الرابط': 'Copy link', 'لو الصفحة مفتحتش، انسخ الرابط ده والصقه فوق في Chrome ودوس Enter:': 'If the page did not open, copy this link, paste it at the top of Chrome and press Enter:', 'انسخ المسار ده، والصقه في خانة Folder ودوس Select Folder.': 'Copy this path, paste it in the Folder box and press Select Folder.', 'انسخ المسار': 'Copy path', 'اتنسخ': 'Copied', 'بعدين': 'Later', 'الزرار اتضاف وشغال. افتح أي فيديو وجرّبه.': 'The button is added and working. Play any video to try it.', 'فعّل مفتاح Developer mode من فوق.': 'Turn on Developer mode at the top.', 'دوس زرار Load unpacked اللي هيظهر.': 'Press the Load unpacked button that appears.', 'تمام': 'OK', 'الأداة مقفولة. شغّلها من أيقونة Azouz Downloader وابعت الفيديو تاني.': 'The tool is closed. Open Azouz Downloader and send the video again.',
+  'المتصفح منع شباك التأكيد. اسمح بالـ popups للصفحة دي وجرّب تاني.': 'The browser blocked the confirm window. Allow popups for this page and try again.',
+  'الملف الأصلي': 'Original file', 'الموقع مش محددها': 'Not given by the site', 'امسح الملف': 'Delete file', 'بحسبها...': 'Checking...', 'تشيل التحميل ده وتمسح الجزء اللي نزل؟': 'Remove this download and delete the part already saved?',
+  'تمسح الملف من جهازك؟ هيروح لسلة المحذوفات.': 'Delete this file? It will go to the Recycle Bin.', 'حوالي ': 'About ', 'دوس للتشغيل: ': 'Click to play: ', 'شغال دلوقتي ': 'Active: ', 'شغّل': 'Play', 'شيل التحميل': 'Remove download',
+  'شيل من القايمة بس': 'Remove from list only', 'صوت بس': 'Audio only', 'في الانتظار': 'Waiting', 'فيه لينكات مش صحيحة، راجعها. لازم تبدأ بـ https وتكون كاملة.': 'Some links are not valid. Use full links that start with https.',
+  'قايمة فيها ': 'Playlist, ', 'متوقف، ': 'Paused, ', 'محرك المواقع مش متثبت، فاللينكات المباشرة بس هي اللي هتشتغل. اقفل البرنامج من جنب الساعة وافتحه تاني.': 'The site engine is missing, so only direct links work. Quit the program from the clock area and open it again.',
+  'مش معروفة': 'Unknown', 'مفيش تحميلات شغالة': 'No active downloads', 'نزل ': '',
+  'عندك مشكلة أو اقتراح؟ كلّمني:': 'Problem or suggestion? Contact me:', 'نسخ': 'Copy', 'تليجرام': 'Telegram',
+  'أعلى جودة': 'Best quality', 'افتح فولدر التحميلات': 'Open downloads folder', 'الجودة': 'Quality', 'الصق لينك فوق، أو كذا لينك كل واحد في سطر.': 'Paste a link above, or several links, one per line.', 'المدة': 'Length', 'المساحة': 'Size', 'المكان': 'Save to',
+  'بجيب معلومات الفيديو': 'Getting video details', 'تحميل فيديو': 'Download video', 'جرّب تاني': 'Try again', 'جودة 1080': '1080p', 'جودة 480': '480p', 'جودة 720': '720p', 'حمّل': 'Download', 'صوت بس MP3': 'Audio only MP3', 'غيّر المكان': 'Change folder',
+  'لأ، إلغاء': 'Cancel', 'عزوز داونلودر': 'Azouz Downloader', 'شيل': 'Remove', 'غيّر الجودة': 'Change quality', 'لينكات الفيديوهات': 'Video links', 'نسبة التحميل': 'Download progress',
+};
+// Server messages, matched anywhere because some carry a path, a code or an inner message.
+const ERRORS = {
+  'مش قادر أوصل لمكان الحفظ: ': 'Cannot reach the save folder: ', 'اللينك انتهت صلاحيته أو الموقع رفضه. افتح الصفحة تاني وابعت الفيديو من جديد.': 'The link expired or the site refused it. Open the page again and resend the video.',
+  'السيرفر رد بكود ': 'the server answered with code ', 'الاتصال اتقطع': 'the connection dropped', 'التحميل وقف: ': 'Download stopped: ', '. دوس استكمال لما النت يرجع.': '. Press Resume when you are back online.',
+  'محرك المواقع مش متثبت. اقفل البرنامج وافتحه تاني.': 'The site engine is missing. Quit the program and open it again.',
+  'بيهانس مش بيسمح بالتحميل من لينك الصفحة. شغّل الفيديو في Chrome ودوس زرار «حمّل الفيديو» اللي فوقه.': 'Behance does not allow downloads from the page link. Play the video in Chrome and press the "Download video" button over it.',
+  'الفيديو محمي بـ DRM ومش هينفع يتحمّل.': 'This video is DRM protected and cannot be downloaded.', 'المحرك وقف بكود ': 'The engine stopped with code ', 'ملقتش Chrome ولا Edge على الجهاز.': 'Chrome or Edge was not found on this computer.', 'الطلب ده خلص. ابعت الفيديو من جديد.': 'This request is finished. Send the video again.',
+  'معرفتش أجيب معلومات الفيديو.': 'Could not get the video details.', 'مفيش فيديو في الصفحة دي.': 'There is no video on this page.', 'اللينك مش صحيح': 'The link is not valid', 'شباك اختيار المكان مفتوح بالفعل.': 'The folder window is already open.',
+  'الملف مش موجود. غالبًا اتنقل أو اتمسح أو اتغيّر اسمه.': 'File not found. It was probably moved, deleted or renamed.', 'الملف متمسحش. اقفله لو مفتوح في برنامج تاني وجرّب تاني.': 'The file was not deleted. Close it if another program is using it and try again.',
+};
+const EN = globalThis.document?.documentElement.lang === 'en';
+const T = s => (EN && Object.hasOwn(WORDS, s) ? WORDS[s] : s);
+const E = s => (EN && s ? Object.entries(ERRORS).reduce((m, [a, e]) => m.replace(a, () => e), s) : s);
+function tr(root) { // translate static markup once
+  if (!EN) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode, s = n.data.trim(); if (Object.hasOwn(WORDS, s)) n.data = WORDS[s]; }
+  for (const e of root.querySelectorAll('[aria-label],[title],[alt]')) for (const a of ['aria-label', 'title', 'alt']) if (e.hasAttribute(a)) e.setAttribute(a, T(e.getAttribute(a)));
+}
