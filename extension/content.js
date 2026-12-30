@@ -24,12 +24,12 @@
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;display:none';
     box = document.createElement('div');
     box.dir = text === TEXT.en ? 'ltr' : 'rtl';
-    box.style.cssText = 'display:flex;background:#1d4ed8;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px #0006';
+    box.style.cssText = 'display:flex;background:#007c78;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px #0006';
     const make = (text, pad, label) => {
       const b = document.createElement('button');
       b.textContent = text; b.ariaLabel = label;
       b.style.cssText = `all:unset;cursor:pointer;color:#fff;font:600 14px/36px "Segoe UI",Tahoma,sans-serif;padding:0 ${pad}px`;
-      b.onmouseenter = () => { b.style.background = '#1e3a8a'; }; b.onmouseleave = () => { b.style.background = ''; };
+      b.onmouseenter = () => { b.style.background = '#00625f'; }; b.onmouseleave = () => { b.style.background = ''; };
       box.append(b); return b;
     };
     btn = make(text[0], 14, text[0]);

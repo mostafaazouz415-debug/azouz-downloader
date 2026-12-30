@@ -30,7 +30,7 @@ static class Setup {
   static Form Window() {
     var f = new Form { Text = Name, ClientSize = new Size(440, 270), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, StartPosition = FormStartPosition.CenterScreen, BackColor = Color.White, Font = new Font("Segoe UI", 10), Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) };
     var title = new Label { Font = new Font("Segoe UI", 18, FontStyle.Bold), Bounds = new Rectangle(20, 16, 400, 40), TextAlign = ContentAlignment.MiddleCenter };
-    var lang = new LinkLabel { Bounds = new Rectangle(12, 10, 80, 22), LinkColor = Color.FromArgb(29, 78, 216) };
+    var lang = new LinkLabel { Bounds = new Rectangle(12, 10, 80, 22), LinkColor = Color.FromArgb(0, 124, 120) };
     var text = new Label { Bounds = new Rectangle(20, 56, 400, 62), TextAlign = ContentAlignment.MiddleCenter };
     var place = new TextBox { Text = Home, ReadOnly = true, BackColor = Color.White, Bounds = new Rectangle(20, 124, 250, 28) };
     var pick = new Button { Bounds = new Rectangle(280, 122, 140, 30) };
@@ -42,9 +42,9 @@ static class Setup {
         }
     };
     var bar = new ProgressBar { Bounds = new Rectangle(20, 172, 400, 12), Visible = false };
-    var go = new Button { Font = new Font("Segoe UI", 11, FontStyle.Bold), Bounds = new Rectangle(120, 204, 200, 42), BackColor = Color.FromArgb(29, 78, 216), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+    var go = new Button { Font = new Font("Segoe UI", 11, FontStyle.Bold), Bounds = new Rectangle(120, 204, 200, 42), BackColor = Color.FromArgb(0, 124, 120), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
     var again = new Button { Bounds = new Rectangle(70, 218, 300, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.White };
-    again.FlatAppearance.BorderColor = Color.Silver; go.FlatAppearance.BorderSize = 0; go.FlatAppearance.MouseOverBackColor = go.FlatAppearance.MouseDownBackColor = Color.FromArgb(30, 58, 138);
+    again.FlatAppearance.BorderColor = Color.Silver; go.FlatAppearance.BorderSize = 0; go.FlatAppearance.MouseOverBackColor = go.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 98, 95);
     f.AcceptButton = go; f.Controls.AddRange(new Control[] { go, again, lang, title, text, place, pick, bar });
     bool busy = false, redo = false; // redo: the user chose to remove the old copy and install again
     f.FormClosing += (s, e) => e.Cancel = busy;

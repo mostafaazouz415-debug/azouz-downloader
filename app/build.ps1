@@ -3,15 +3,17 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot; $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"; $dist = "$root\dist"; $tmp = "$dist\tmp"
 if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }; New-Item -ItemType Directory -Force "$tmp\bin" | Out-Null
 Add-Type -AssemblyName System.Drawing
+# The name in square Kufic on a 9 x 9 grid. Small sizes keep strokes wider than gaps, so the word survives.
+$grid = '100000111', '000000100', '111111111', '100000000', '100010111', '100000101', '100010111', '100010001', '101110111'
 function New-Png($n) {
-  $b = New-Object Drawing.Bitmap $n, $n; $g = [Drawing.Graphics]::FromImage($b); $g.SmoothingMode = 'AntiAlias'; $g.ScaleTransform($n / 64, $n / 64)
-  $p = New-Object Drawing.Drawing2D.GraphicsPath; $p.AddArc(2, 2, 28, 28, 180, 90); $p.AddArc(34, 2, 28, 28, 270, 90); $p.AddArc(34, 34, 28, 28, 0, 90); $p.AddArc(2, 34, 28, 28, 90, 90); $p.CloseFigure()
-  $g.FillPath((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(29, 78, 216))), $p)
-  $w = New-Object Drawing.Pen ([Drawing.Color]::White), 6; $w.StartCap = 'Round'; $w.EndCap = 'Round'; $w.LineJoin = 'Round'
-  $g.DrawLine($w, 32, 15, 32, 37); $g.DrawLines($w, [Drawing.PointF[]]@((New-Object Drawing.PointF 22, 28), (New-Object Drawing.PointF 32, 38), (New-Object Drawing.PointF 42, 28))); $g.DrawLine($w, 18, 49, 46, 49)
+  $b = New-Object Drawing.Bitmap $n, $n; $g = [Drawing.Graphics]::FromImage($b)
+  $at = switch ($n) { 16 { 1, 3, 4, 6, 7, 9, 10, 12, 13, 15 } 32 { 2, 6, 8, 12, 14, 18, 20, 24, 26, 30 } default { $u = [math]::Floor($n * 6 / 64); $m = ($n - 9 * $u) / 2; 0..9 | ForEach-Object { [int]($m + $_ * $u) } } }
+  $d = [int]($n / 4); $p = New-Object Drawing.Drawing2D.GraphicsPath; $p.AddArc(0, 0, $d, $d, 180, 90); $p.AddArc($n - $d, 0, $d, $d, 270, 90); $p.AddArc($n - $d, $n - $d, $d, $d, 0, 90); $p.AddArc(0, $n - $d, $d, $d, 90, 90); $p.CloseFigure()
+  $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'Half'; $g.FillPath((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(0, 124, 120))), $p); $g.SmoothingMode = 'None'
+  for ($y = 0; $y -lt 9; $y++) { for ($x = 0; $x -lt 9; $x++) { if ($grid[$y][$x] -eq '1') { $g.FillRectangle([Drawing.Brushes]::White, $at[$x], $at[$y], $at[$x + 1] - $at[$x], $at[$y + 1] - $at[$y]) } } }
   $m = New-Object IO.MemoryStream; $b.Save($m, [Drawing.Imaging.ImageFormat]::Png); , $m.ToArray()
 }
-$sizes = 16, 32, 48, 256; $pngs = $sizes | ForEach-Object { , (New-Png $_) }
+$sizes = 16, 24, 32, 48, 256; $pngs = $sizes | ForEach-Object { , (New-Png $_) }
 $w = New-Object IO.BinaryWriter ([IO.File]::Create("$tmp\app.ico")); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count); $at = 6 + 16 * $sizes.Count
 for ($i = 0; $i -lt $sizes.Count; $i++) { $s = [byte]($sizes[$i] % 256); $w.Write($s); $w.Write($s); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$pngs[$i].Length); $w.Write([uint32]$at); $at += $pngs[$i].Length }
 $pngs | ForEach-Object { $w.Write([byte[]]$_) }; $w.Close()
@@ -22,7 +24,7 @@ Build "$tmp\uninstall.exe" "$PSScriptRoot\Setup.cs" @()
 
 $node = "$root\bin\node.exe"; if (-not (Test-Path $node)) { $node = "$env:ProgramFiles\nodejs\node.exe" }
 $files = [ordered]@{ 'uninstall.exe' = "$tmp\uninstall.exe"; 'bin/node.exe' = $node }
-'Azouz Downloader.exe', 'server.js', 'i18n.js', 'index.html', 'confirm.html', 'steps.png', 'front.ps1', 'setup.ps1', 'LICENSES.txt', 'bin/yt-dlp.exe', 'bin/ffmpeg.exe', 'bin/ffprobe.exe' | ForEach-Object { $files[$_] = "$root\$_" }
+'Azouz Downloader.exe', 'server.js', 'i18n.js', 'rubik.woff2', 'index.html', 'confirm.html', 'steps.png', 'front.ps1', 'setup.ps1', 'LICENSES.txt', 'bin/yt-dlp.exe', 'bin/ffmpeg.exe', 'bin/ffprobe.exe' | ForEach-Object { $files[$_] = "$root\$_" }
 Get-ChildItem "$root\extension" -File | ForEach-Object { $files["extension/$($_.Name)"] = $_.FullName }
 [IO.File]::WriteAllLines("$tmp\files.txt", [string[]](@($files.Keys) + 'files.txt')); $files['files.txt'] = "$tmp\files.txt"
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem

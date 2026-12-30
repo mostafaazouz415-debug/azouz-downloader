@@ -446,6 +446,7 @@ http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/steps.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(fs.readFileSync(path.join(__dirname, 'steps.png')));
     if (req.method === 'GET' && req.url === '/icon.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(fs.readFileSync(path.join(__dirname, 'extension', 'icon.png')));
+    if (req.method === 'GET' && req.url === '/rubik.woff2') return res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=86400' }).end(fs.readFileSync(path.join(__dirname, 'rubik.woff2')));
     if (req.method === 'GET' && req.url === '/i18n.js') return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end(fs.readFileSync(path.join(__dirname, 'i18n.js')));
     if (req.method === 'GET' && req.url === '/') return page('index.html');
     if (req.method === 'GET' && req.url.split('?')[0] === '/confirm') return page('confirm.html');

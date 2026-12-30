@@ -1,8 +1,8 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>
-:root{color-scheme:light dark}body{width:320px;margin:0;padding:12px;font:14px/1.5 "Segoe UI",Tahoma,sans-serif}
+:root{color-scheme:light dark;accent-color:#007c78}body{width:320px;margin:0;padding:12px;font:14px/1.5 "Segoe UI",Tahoma,sans-serif}
 button,select{font:inherit;width:100%;padding:8px;margin-top:6px;border:1px solid #8886;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#page{background:#1d4ed8;color:#fff;font-weight:600}#msg{margin:8px 0 0}label{display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer}select{appearance:none;padding-inline:16px 38px;background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(-45deg,#0000 50%,currentColor 50%);background-size:6px 6px;background-repeat:no-repeat;background-position:right 22px center,right 16px center}[dir=rtl] select{background-position:left 16px center,left 22px center}
-#page:hover{background:#1e3a8a}</style>
+#page{background:#007c78;color:#fff;font-weight:600}#msg{margin:8px 0 0}label{display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer}select{appearance:none;padding-inline:16px 38px;background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(-45deg,#0000 50%,currentColor 50%);background-size:6px 6px;background-repeat:no-repeat;background-position:right 22px center,right 16px center}[dir=rtl] select{background-position:left 16px center,left 22px center}
+#page:hover{background:#00625f}</style>
 <select id="q" aria-label="الجودة"><option value="best">أعلى جودة</option><option value="1080">جودة 1080</option><option value="720">جودة 720</option><option value="480">جودة 480</option><option value="mp3">صوت بس MP3</option></select>
 <label><input type="checkbox" id="files"> <span>امسك أي ملف المتصفح بينزّله</span></label>
 <button id="page">حمّل فيديو الصفحة دي</button><div id="list"></div><p id="msg" role="status"></p><script src="popup.js"></script></html>

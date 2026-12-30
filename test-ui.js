@@ -63,6 +63,9 @@ const t = async (name, fn) => { try { await fn(); console.log('  ok   ' + name);
   await t('clear done asks, empties the list and keeps the file', async () => {
     await p.click('#bClear'); await p.click('#askYes'); await counts([0, 0, 0, 0]); assert(fs.existsSync(path.join(out, 'two.mp4')));
   });
+  await t('an empty list shows the icon of its own state', async () => {
+    for (const [k, i] of [['run', '#i-down'], ['stop', '#i-play'], ['done', '#i-check'], ['all', '#brand']]) { await p.click(`[data-k=${k}]`); assert.equal(await p.getAttribute('#empty use', 'href'), i, k); }
+  });
   await t('no figure is cut short at 1120 and 760, in both languages', async () => {
     const now = Date.now(), j = (id, o) => ({ id, title: id, status: 'paused', percent: 88, speed: 0, eta: null, total: 100e9, error: '', errorCode: null, addedAt: now, startedAt: now, finishedAt: null, received: 88.88e9, avgSpeed: 888.8e6, peakSpeed: 888.8e6, activeMs: 5e6, host: 'example.com', ext: 'mp4', quality: '1080', resumable: true, ...o });
     const longest = [j('a'), j('b', { received: 888.8e6 }), j('c', { status: 'error' }), j('d', { status: 'error', errorCode: 'expired' }), j('e', { status: 'error', errorCode: 'expired', received: 888.8e6 }), j('f', { status: 'queued', received: 888.8e6 }), j('g', { status: 'error', resumable: false }),
