@@ -14,6 +14,8 @@ jobs:
       - run: node test.js
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.63.0 # for this run only, drives the runner's own Edge
       - run: node test-ui.js
+      - run: npx playwright-core install chromium # the extension test needs it, Edge refuses extensions from the command line
+      - run: node test-ext.js
       - run: ./setup.ps1
         shell: powershell
       - run: ./app/build.ps1

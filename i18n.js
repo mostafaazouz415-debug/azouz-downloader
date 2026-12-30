@@ -31,6 +31,7 @@ const WORDS = {
 };
 // Server messages, matched anywhere because some carry a path, a code or an inner message.
 const ERRORS = {
+  'الملف ده المتصفح هو اللي هينزّله.': 'The browser will download this file itself.',
   'مش قادر أوصل لمكان الحفظ: ': 'Cannot reach the save folder: ', 'اللينك انتهت صلاحيته أو الموقع رفضه. افتح الصفحة تاني وابعت الفيديو من جديد.': 'The link expired or the site refused it. Open the page again and resend the video.',
   'السيرفر رد بكود ': 'the server answered with code ', 'الاتصال اتقطع': 'the connection dropped', 'التحميل وقف: ': 'Download stopped: ', '. دوس استكمال لما النت يرجع.': '. Press Resume when you are back online.',
   'محرك المواقع مش متثبت. اقفل البرنامج وافتحه تاني.': 'The site engine is missing. Quit the program and open it again.',

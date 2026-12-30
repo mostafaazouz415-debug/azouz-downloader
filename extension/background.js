@@ -24,9 +24,9 @@ chrome.runtime.onStartup.addListener(hello);
 chrome.runtime.onInstalled.addListener(hello);
 chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.create({ id: 'dl', title: 'حمّل بعزوز داونلودر', contexts: ['link', 'video', 'audio', 'page'] }));
 // Every download goes through the tool's confirm window (size, quality, folder).
-async function send(job) {
+async function send(job, ms = 30000) {
   try {
-    const r = await fetch('http://127.0.0.1:8765/api/prepare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(job) });
+    const r = await fetch('http://127.0.0.1:8765/api/prepare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(job), signal: AbortSignal.timeout(ms) });
     if (!r.ok) return false;
     const { id } = await r.json(), w = await chrome.windows.getLastFocused().catch(() => ({}));
     const at = w.width ? { left: Math.round(w.left + (w.width - 540) / 2), top: Math.round(w.top + Math.max(0, (w.height - 500) / 2)) } : {};
@@ -35,6 +35,20 @@ async function send(job) {
     return true;
   } catch { return false; }
 }
+
+// Any file the browser starts to download. The browser holds it while the tool checks the link, and carries on by itself if the tool is closed or cannot get the same file.
+chrome.downloads.onDeterminingFilename.addListener((d, suggest) => {
+  const links = [...new Set([d.url, d.finalUrl])].filter(u => /^https?:/.test(u) && new URL(u).host !== '127.0.0.1:8765'); // the first link outlives the one it redirects to
+  if (!links.length || d.byExtensionId || d.incognito) return;
+  (async () => {
+    if ((await chrome.storage.local.get('files')).files !== false)
+      for (const url of links) if (await send({ url, referer: d.referrer, file: true, size: d.fileSize > 0 ? d.fileSize : d.totalBytes }, 8000)) {
+        await chrome.downloads.cancel(d.id).catch(() => {}); return chrome.downloads.erase({ id: d.id });
+      }
+    suggest();
+  })().catch(() => suggest());
+  return true;
+});
 
 // Players also load per-quality playlists: prefer the master playlist, the one listing all qualities.
 async function pickStream(streams, since) {

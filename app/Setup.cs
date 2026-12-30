@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 static class Setup {
   // Key and the Local\ names keep the first name, so older copies are found and upgraded
-  const string Name = "Azouz Downloader", OldName = "Video Downloader", Ver = "2.0", Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VideoDownloader";
+  const string Name = "Azouz Downloader", OldName = "Video Downloader", Ver = "2.1", Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VideoDownloader";
   static string Home = Registered("InstallLocation") ?? Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), Name); // C:\Azouz Downloader
   static bool Installed = Complete();
   static bool Complete() { // really there: every file it came with exists and is not empty; otherwise installing again repairs it

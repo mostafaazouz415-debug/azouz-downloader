@@ -122,7 +122,7 @@ async function probe(j, signal) {
   const type = r.headers.get('content-type') || '';
   if (!r.ok || !type || /html|mpegurl|dash\+xml|json|xml|^text\//i.test(type) || /\.(m3u8|mpd)$/i.test(new URL(r.url).pathname)) return null;
   const total = r.status === 206 ? +(r.headers.get('content-range') || '').split('/')[1] || 0 : 0;
-  return { total, tag: tagOf(r), name: fileName(j, r, type) };
+  return { total, length: total || (r.status === 200 && +r.headers.get('content-length')) || 0, tag: tagOf(r), name: fileName(j, r, type) };
 }
 const clean = s => s.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[<>:"/\\|?*\x00-\x1f\x7f-\x9f]/g, '_'); // the first set can make movie[RLO]4pm.exe read as movieexe.mp4
 const RESERVED = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])\s*(?:\.|$)|^desktop\.ini$/i; // Windows devices, whatever the extension
@@ -387,8 +387,12 @@ const actions = {
     jobs = jobs.filter(x => x !== j);
     if (active.has(id)) active.get(id).abort(); else fs.rmSync(tmpDir(j), { recursive: true, force: true });
   },
-  prepare(b) {
+  async prepare(b) {
     const p = request(b); p.dir = folder;
+    if (b.file) { // a download the browser already started: take it only if this program gets the same file without the browser's sign-in
+      p.direct = await probe(p, AbortSignal.timeout(6000)).catch(() => null);
+      if (!p.direct || (b.size > 0 && p.direct.length && p.direct.length !== b.size)) throw new Error('الملف ده المتصفح هو اللي هينزّله.');
+    }
     for (const id of [...pending.keys()].slice(0, -19)) drop(id);
     pending.set(p.id, p);
     p.info = { quality: p.quality, result: inspect(p, p.quality) }; p.info.result.catch(() => {});

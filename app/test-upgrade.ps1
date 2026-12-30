@@ -12,7 +12,7 @@ $p = Start-Process $old '/quiet' -PassThru -Wait; Must ($p.ExitCode -eq 0) 'v1.8
 [IO.File]::WriteAllText("$app\jobs.json", '[{"id":"old1","url":"https://example.com/a.mp4","title":"a.mp4","quality":"best","status":"done","percent":100,"total":1000,"file":"a.mp4"}]')
 Start-Process "$app\Azouz Downloader.exe"; Must (@((Jobs).jobs).Count -eq 1) 'v1.8 runs with its list'
 $p = Start-Process "$PSScriptRoot\..\dist\Azouz-Downloader-Setup.exe" '/quiet' -PassThru -Wait; Must ($p.ExitCode -eq 0) 'the update installs over a running v1.8'
-Must ((Get-ItemProperty $reg).DisplayVersion -eq '2.0') 'Windows shows version 2.0'
+Must ((Get-ItemProperty $reg).DisplayVersion -eq '2.1') 'Windows shows version 2.1'
 Start-Process "$app\Azouz Downloader.exe"; $j = @((Jobs).jobs)
 Must ($j.Count -eq 1 -and $j[0].title -eq 'a.mp4' -and $j[0].status -eq 'done') 'the old list is kept'
 Must ($j[0].PSObject.Properties.Name -contains 'finishedAt') 'the new engine is the one running'
