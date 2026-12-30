@@ -16,12 +16,13 @@ h1{font-size:18px;line-height:1.5;font-weight:600;margin:0 0 14px;display:-webki
 dl{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px}dl div{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:54px}dl div+div{border-top:1px solid var(--line)}
 dt{color:var(--mute)}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}#dir{direction:ltr;overflow-wrap:anywhere;font-weight:400;line-height:1.35;padding:6px 0}
 button,select{font:inherit;color:inherit;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius);background-color:var(--surface);cursor:pointer}select option{background:var(--surface)}
+button,select{transition:background-color .12s,border-color .12s,color .12s}button:hover:not(:disabled),select:hover{background-color:color-mix(in srgb,var(--brand) 7%,var(--surface));border-color:var(--brand);color:var(--brand-strong)}button:active:not(:disabled){background-color:color-mix(in srgb,var(--brand) 18%,var(--surface));transform:scale(.97)}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}button:disabled{opacity:.55;cursor:default}
 #err{color:var(--bad);margin:12px 0 0;overflow-wrap:anywhere}#err:empty{display:none}
-footer{display:flex;gap:10px;margin-top:auto;padding-top:16px}footer button{height:46px;flex:1;background:var(--surface)}#ok{flex:2;background:var(--brand);color:var(--on-brand);border-color:var(--brand);font-weight:600}[hidden]{display:none!important}
+footer{display:flex;gap:10px;margin-top:auto;padding-top:16px}footer button{height:46px;flex:1}#ok{flex:2;background:var(--brand);color:var(--on-brand);border-color:var(--brand);font-weight:600}[hidden]{display:none!important}
 [dir=rtl] :is(h1,#dir){text-align:right}[dir=ltr] :is(h1,#dir){text-align:left}
 select{appearance:none;padding-inline:16px 38px;background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(-45deg,#0000 50%,currentColor 50%);background-size:6px 6px;background-repeat:no-repeat;background-position:right 22px center,right 16px center}[dir=rtl] select{background-position:left 16px center,left 22px center}
-#ok:hover:not(:disabled){background:var(--brand-strong);border-color:var(--brand-strong);filter:none}</style></head><body>
+#ok:hover:not(:disabled){background:var(--brand-strong);border-color:var(--brand-strong);color:var(--on-brand)}#ok:active:not(:disabled){background:color-mix(in srgb,var(--brand-strong) 80%,var(--ink))}</style></head><body>
 <h1 id="title" dir="auto">بجيب معلومات الفيديو</h1>
 <dl><div><dt>المساحة</dt><dd id="size" role="status">بحسبها...</dd></div>
 <div><dt>الجودة</dt><dd id="res"></dd><select id="q" aria-label="غيّر الجودة"><option value="best">أعلى جودة</option><option value="1080">جودة 1080</option><option value="720">جودة 720</option><option value="480">جودة 480</option><option value="mp3">صوت بس MP3</option></select></div>

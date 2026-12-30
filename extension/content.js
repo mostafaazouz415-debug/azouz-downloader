@@ -29,7 +29,7 @@
       const b = document.createElement('button');
       b.textContent = text; b.ariaLabel = label;
       b.style.cssText = `all:unset;cursor:pointer;color:#fff;font:600 14px/36px "Segoe UI",Tahoma,sans-serif;padding:0 ${pad}px`;
-      b.onmouseenter = () => { b.style.background = '#00625f'; }; b.onmouseleave = () => { b.style.background = ''; };
+      b.onmouseenter = () => { b.style.background = '#00625f'; }; b.onmouseleave = () => { b.style.background = ''; }; b.onmousedown = () => { b.style.background = '#024d4b'; }; b.onmouseup = b.onmouseenter;
       box.append(b); return b;
     };
     btn = make(text[0], 14, text[0]);

@@ -44,7 +44,7 @@ static class Setup {
     var bar = new ProgressBar { Bounds = new Rectangle(20, 172, 400, 12), Visible = false };
     var go = new Button { Font = new Font("Segoe UI", 11, FontStyle.Bold), Bounds = new Rectangle(120, 204, 200, 42), BackColor = Color.FromArgb(0, 124, 120), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
     var again = new Button { Bounds = new Rectangle(70, 218, 300, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.White };
-    again.FlatAppearance.BorderColor = Color.Silver; go.FlatAppearance.BorderSize = 0; go.FlatAppearance.MouseOverBackColor = go.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 98, 95);
+    again.FlatAppearance.BorderColor = Color.Silver; go.FlatAppearance.BorderSize = 0; go.FlatAppearance.MouseOverBackColor = Color.FromArgb(0, 98, 95); go.FlatAppearance.MouseDownBackColor = Color.FromArgb(2, 77, 75);
     f.AcceptButton = go; f.Controls.AddRange(new Control[] { go, again, lang, title, text, place, pick, bar });
     bool busy = false, redo = false; // redo: the user chose to remove the old copy and install again
     f.FormClosing += (s, e) => e.Cancel = busy;
