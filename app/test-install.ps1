@@ -34,7 +34,7 @@ $video = Get-ChildItem $s.out -Filter '*jNQXAC9IVRw*' | Select-Object -First 1; 
 Start-Process $lnk; Start-Sleep 1
 Say "launchers after second click: $(@(Get-Process 'Azouz Downloader' -ErrorAction SilentlyContinue).Count)"
 $p = Start-Process "$app\uninstall.exe" '/uninstall /quiet' -PassThru -Wait; Start-Sleep 4
-Say "uninstall exit $($p.ExitCode), folder left $(Test-Path $app), desktop $(Test-Path $lnk), start menu $(Test-Path $start), registry $(Test-Path $reg), video kept $(Test-Path -LiteralPath $video.FullName)"
+Say "uninstall exit $($p.ExitCode), folder left $(Test-Path $app), desktop $(Test-Path $lnk), start menu $(Test-Path $start), registry $(Test-Path $reg), video kept $([bool]$video -and (Test-Path -LiteralPath $video.FullName))"
 if (Test-Path $app) { Get-ChildItem $app -Recurse -Force | Select-Object -First 10 | ForEach-Object { Say "  left: $($_.FullName)" } }
 if ($video) { Remove-Item -LiteralPath $video.FullName }
 if ($had) { reg import "$Log.reg" 2>$null; Say "earlier copy registered again: $((Get-ItemProperty $reg).DisplayVersion) in $((Get-ItemProperty $reg).InstallLocation)"; Remove-Item "$Log.reg" }

@@ -18,6 +18,13 @@ jobs:
         shell: powershell
       - run: ./app/build.ps1
         shell: powershell
+      - run: | # installs for real, then removes; the video step needs YouTube, which often refuses build machines, so only the rest must pass
+          ./app/test-install.ps1
+          $log = Get-Content dist/test-install.log -Raw
+          foreach ($want in 'install exit 0', 'desktop True, start menu True, registry True', 'running: engine True', "window: \w+ '", 'launchers after second click: 1', 'uninstall exit 0, folder left False, desktop False, start menu False, registry False') { if ($log -notmatch $want) { throw "FAIL $want" } }
+        shell: powershell
+      - run: ./app/test-upgrade.ps1
+        shell: powershell
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Azouz-Downloader-Setup
