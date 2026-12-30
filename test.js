@@ -27,7 +27,7 @@ const labSrv = http.createServer(async (q, r) => {
   const f = lab[q.url.slice(1)]; if (!f || f.down) return r.writeHead(f?.down || 404).end();
   f.hits = (f.hits || 0) + 1;
   const m = f.ranges !== false && /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), s = m ? +m[1] : 0, e = m && m[2] ? +m[2] : f.data.length - 1;
-  r.writeHead(m ? 206 : 200, { 'content-type': f.type || 'video/mp4', ...(!f.endless && { 'content-length': e - s + 1 }), ...(f.cd && { 'content-disposition': f.cd }), ...(f.tag && { etag: f.tag }), ...(f.lm && { 'last-modified': f.lm() }), ...(m && { 'content-range': `bytes ${s}-${e}/${f.data.length}` }) });
+  r.writeHead(m ? 206 : 200, { 'content-type': f.type || 'video/mp4', ...(!f.endless && { 'content-length': e - s + 1 }), ...(f.cd && { 'content-disposition': f.cd }), ...(f.tag && { etag: typeof f.tag === 'function' ? f.tag() : f.tag }), ...(f.lm && { 'last-modified': f.lm() }), ...(m && { 'content-range': `bytes ${s}-${e}/${f.data.length}` }) });
   f.sent ||= 0;
   for (let i = s; i <= e && !r.destroyed; i += CHUNK) {
     while (f.hang && e > s && !r.destroyed) await sleep(20); // the line went quiet without closing
@@ -132,6 +132,15 @@ async function resuming() {
   }); else console.log('  SKIP mark of the web: needs Windows');
   await t('a server that stamps every reply with the current time still resumes', async () => {
     const id = await partly('now.mp4', { tag: '', lm: () => new Date().toUTCString() }); await sleep(1100); await post('resume', { id }); await done(id, 'now.mp4'); near(lab['now.mp4'].sent, 9e5, 12e5, 'bytes sent');
+  });
+  let turn = 0; const fresh = () => `"t${++turn}"`;
+  await t('a server with a new tag on every reply: fresh download and resume both finish', async () => {
+    lab['turn.mp4'] = { data: some(), tag: fresh }; await done(await add('turn.mp4'), 'turn.mp4');
+    const id = await partly('turn2.mp4', { tag: fresh }); await post('resume', { id }); await done(id, 'turn2.mp4'); near(lab['turn2.mp4'].sent, 9e5, 12e5, 'bytes sent');
+  });
+  await t('same-size replacement, a new tag on every reply: refused on resume', async () => {
+    const id = await partly('turn3.mp4', { tag: fresh }), part = partFile(id); lab['turn3.mp4'].data = some(); await post('resume', { id });
+    const j = await until(id, j => ['done', 'error'].includes(j.status)); assert.equal(j.status, 'error', 'reported done with a mixed file'); assert(/اتغيّر/.test(j.error), j.error); assert.equal(partFile(id), part, 'part was touched');
   });
   await t('no range support: marked, restarts from zero, shorter second copy leaves no tail', async () => {
     lab['nr.mp4'] = { data: some(), ranges: false }; const id = await add('nr.mp4'); await until(id, j => j.received > 3e5); assert.equal((await byId(id)).resumable, false);

@@ -106,8 +106,10 @@ const EXPIRED = 'اللينك انتهت صلاحيته أو الموقع رفض
 const CHANGED = 'الملف اتغيّر على السيرفر أو السيرفر مبقاش بيقبل الاستكمال. اللي نزل محفوظ: غيّر اللينك، أو امسح التحميل وضيفه من جديد.';
 const stopped = why => new Error('التحميل وقف: ' + why + '. دوس استكمال لما النت يرجع.');
 const bare = tag => tag.replace(/^W\//, '');
-// two tags decide; with either one missing only the content can tell
-const same = async (j, total, tag, url, signal, segs) => total > 0 && j.total === total && (j.tag && tag ? bare(j.tag) === bare(tag) : sameBytes(j, url, signal, segs));
+// two tags decide, unless the server makes up a new one for every reply; then, or with either one missing, only the content can tell
+const shifting = async (j, url, tag, signal) => { const p = await probe({ ...j, url }, signal); return !!p?.tag && bare(p.tag) !== bare(tag); };
+const same = async (j, total, tag, url, signal, segs) => total > 0 && j.total === total
+  && (j.tag && tag && (bare(j.tag) === bare(tag) || !await shifting(j, url, tag, signal)) ? bare(j.tag) === bare(tag) : sameBytes(j, url, signal, segs));
 function tagOf(r) {
   const mod = r.headers.get('last-modified') || '', now = Date.parse(r.headers.get('date')) || Date.now();
   return r.headers.get('etag') || (now - Date.parse(mod) < 60000 ? '' : mod); // some servers stamp every reply with the current time: that identifies nothing
