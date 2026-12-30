@@ -27,13 +27,14 @@ const labSrv = http.createServer(async (q, r) => {
   const f = lab[q.url.slice(1)]; if (!f || f.down) return r.writeHead(f?.down || 404).end();
   f.hits = (f.hits || 0) + 1;
   const m = f.ranges !== false && /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), s = m ? +m[1] : 0, e = m && m[2] ? +m[2] : f.data.length - 1;
-  r.writeHead(m ? 206 : 200, { 'content-type': f.type || 'video/mp4', 'content-length': e - s + 1, ...(f.tag && { etag: f.tag }), ...(f.lm && { 'last-modified': f.lm() }), ...(m && { 'content-range': `bytes ${s}-${e}/${f.data.length}` }) });
+  r.writeHead(m ? 206 : 200, { 'content-type': f.type || 'video/mp4', ...(!f.endless && { 'content-length': e - s + 1 }), ...(f.cd && { 'content-disposition': f.cd }), ...(f.tag && { etag: f.tag }), ...(f.lm && { 'last-modified': f.lm() }), ...(m && { 'content-range': `bytes ${s}-${e}/${f.data.length}` }) });
   f.sent ||= 0;
   for (let i = s; i <= e && !r.destroyed; i += CHUNK) {
     while (f.hang && e > s && !r.destroyed) await sleep(20); // the line went quiet without closing
     if (f.cut && e > s) return r.destroy();
     const c = f.data.subarray(i, Math.min(i + CHUNK, e + 1)); r.write(c); if (e > s) { f.sent += c.length; await sleep(50); }
   }
+  while (f.endless && e > s && !r.destroyed) { r.write(Buffer.alloc(CHUNK)); await sleep(20); }
   r.end();
 });
 const byId = async id => (await list()).find(j => j.id === id);
@@ -74,7 +75,7 @@ async function figures() {
     const o = await byId('old'); assert.deepEqual(['addedAt', 'startedAt', 'finishedAt', 'avgSpeed', 'peakSpeed', 'activeMs', 'resumable'].map(k => o[k]), Array(7).fill(null));
     assert.deepEqual([o.received, o.host, o.ext, o.quality], [5, 'example.com', '', 'best']);
     const p = await byId(id); assert(p.received > 2e5); assert.equal(p.avgSpeed, null);
-    await post('resume', { id }); const j = await done(id, 'd.mp4'); assert.equal(j.addedAt, null); assert.equal(j.startedAt, null, 'invented a first start'); assert(j.finishedAt); near(j.avgSpeed, RATE * 0.6, RATE * 1.15, 'avgSpeed');
+    await post('resume', { id }); const j = await done(id, 'd.mp4'); assert.equal(j.addedAt, null); assert.equal(j.startedAt, null, 'invented a first start'); assert(j.finishedAt); assert.deepEqual([j.activeMs, j.avgSpeed, j.peakSpeed], [null, null, null], 'time before v2 is unknown');
   });
 }
 async function resuming() {
@@ -103,6 +104,32 @@ async function resuming() {
     const j = await until(id, j => ['done', 'error'].includes(j.status)); assert.equal(j.status, 'error'); assert.equal(partFile(id), before, 'part was wiped');
     Object.assign(lab[p], old, { ranges: true }); await post('resume', { id }); await done(id, p);
   });
+  const stamp = () => new Date().toUTCString(), old = () => new Date(Date.now() - 1e8).toUTCString(), sparse = () => Buffer.concat([some(1e5), Buffer.alloc(8e5)]);
+  for (const [name, before, after] of [['no tag', { tag: '' }, { data: some() }], ['no tag and mostly empty', { tag: '', data: sparse() }, { data: sparse() }], ['a new date', { tag: '', lm: old }, { data: some(), lm: stamp }],
+    ['a tag that went away', {}, { data: some(), tag: '' }], ['a tag that appeared', { tag: '' }, { data: some(), tag: '"new"' }]]) await t('same-size replacement, ' + name + ': refused on resume', async () => {
+    const p = name.replace(/ /g, '-') + '.mp4', id = await partly(p, before), part = partFile(id); Object.assign(lab[p], after); await post('resume', { id });
+    const j = await until(id, j => ['done', 'error'].includes(j.status)); assert.equal(j.status, 'error', 'reported done with a mixed file'); assert(/اتغيّر/.test(j.error), j.error); assert.equal(partFile(id), part, 'part was touched');
+  });
+  for (const tag of ['', '"m"']) await t(`same-size replacement mid-download, ${tag ? 'tag went away' : 'never had a tag'}: refused`, async () => {
+    const p = tag ? 'gone.mp4' : 'none.mp4', f = lab[p] = { data: some(), tag }, id = await add(p); await until(id, j => j.percent > 25);
+    Object.assign(f, { data: some(), tag: '', cut: true }); await sleep(200); f.cut = false;
+    const j = await until(id, j => ['done', 'error'].includes(j.status)); assert.equal(j.status, 'error', 'reported done with a mixed file'); assert(/اتغيّر/.test(j.error), j.error);
+  });
+  await t('a tag that comes and goes on the same file does not stop it', async () => {
+    const f = lab['flip.mp4'] = { data: some(), tag: '"f"' }, id = await add('flip.mp4'); await until(id, j => j.percent > 25);
+    Object.assign(f, { tag: '', cut: true }); await sleep(200); f.cut = false; await until(id, j => j.percent > 60); await post('pause', { id }); await sleep(200);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'jobs.json'))).find(j => j.id === id).tag, '"f"', 'good tag was lost'); await post('resume', { id }); await done(id, 'flip.mp4');
+  });
+  await t('a reply that never ends stops at the last byte', async () => { lab['endless.mp4'] = { data: some(1e5), tag: '"e"', endless: true }; const id = await add('endless.mp4'); await until(id, j => j.status === 'done', 6000); await done(id, 'endless.mp4'); });
+  await t('file names from the server are safe on Windows', async () => {
+    for (const [sent, want] of [['x\u202e4pm.exe', 'x4pm.exe'], ['dots.mp4. . ', 'dots.mp4'], ['CON.mp4', '_CON.mp4'], ['nul', '_nul.mp4'], ['com1.tar.gz', '_com1.tar.gz'], ['Lpt\u00b9 .mp4', '_Lpt\u00b9.mp4'], ['desktop.ini', '_desktop.ini'], ['console.mp4', 'console.mp4'], ['\u0641\u064a\u062f\u064a\u0648.mp4', '\u0641\u064a\u062f\u064a\u0648.mp4']]) {
+      lab.n = { data: some(100), tag: '"n"', cd: "attachment; filename*=UTF-8''" + encodeURIComponent(sent) }; const id = await add('n'); await until(id, j => j.status === 'done' || assert(j.status !== 'error', j.error));
+      assert(fs.readdirSync(out('')).includes(want), JSON.stringify([sent, want, (await byId(id)).title]));
+    }
+  });
+  if (process.platform === 'win32') await t('a finished file carries the mark of the web', async () => {
+    lab['web.mp4'] = { data: some(1e4), tag: '"w"' }; await done(await add('web.mp4'), 'web.mp4'); assert(/ZoneId=3/.test(fs.readFileSync(out('web.mp4') + ':Zone.Identifier', 'utf8')));
+  }); else console.log('  SKIP mark of the web: needs Windows');
   await t('a server that stamps every reply with the current time still resumes', async () => {
     const id = await partly('now.mp4', { tag: '', lm: () => new Date().toUTCString() }); await sleep(1100); await post('resume', { id }); await done(id, 'now.mp4'); near(lab['now.mp4'].sent, 9e5, 12e5, 'bytes sent');
   });
@@ -144,6 +171,11 @@ async function listActions() {
     const id = await partly('u.mp4', { tag: '' }); lab['u2.mp4'] = { data: lab['u.mp4'].data }; lab['u.mp4'].down = 403;
     assert.equal((await post('relink', { id, url: labUrl('u2.mp4') })).status, 200); await until(id, j => { assert(j.status !== 'error', j.error); return j.status === 'done'; }); assert.equal(sha(fs.readFileSync(out('u2.mp4'))), sha(lab['u2.mp4'].data));
   });
+  await t('relink to a server without tags keeps the good tag', async () => {
+    const id = await partly('k.mp4'); lab['k2.mp4'] = { data: lab['k.mp4'].data }; assert.equal((await post('relink', { id, url: labUrl('k2.mp4') })).status, 200);
+    await until(id, j => { assert(j.status !== 'error', j.error); return j.status === 'done'; }); assert.equal(sha(fs.readFileSync(out('k2.mp4'))), sha(lab['k2.mp4'].data));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'jobs.json'))).find(j => j.id === id).tag, '"k.mp4"');
+  });
   await t('a link that expires mid-download is reported as expired', async () => {
     lab['e.mp4'] = { data: some(), tag: '"e"' }; const id = await add('e.mp4'); await until(id, j => j.percent > 25); Object.assign(lab['e.mp4'], { cut: true, down: 403 });
     const j = await until(id, j => j.status === 'error'); assert.equal(j.errorCode, 'expired'); assert(j.received > 2e5);
@@ -158,11 +190,17 @@ async function sites() { // stand-in for yt-dlp printing the lines the real one 
   if (process.platform === 'win32') return console.log('  SKIP site figures: the stand-in engine is a script, Windows needs a real .exe');
   fs.mkdirSync(path.join(dir, 'bin')); fs.writeFileSync(path.join(dir, 'bin', 'yt-dlp.exe'), `#!${process.execPath}
     const fs = require('fs'), a = process.argv, tmp = a.find(x => x.startsWith('temp:')).slice(5), home = a.find(x => x.startsWith('home:')).slice(5), at = f => { try { return +fs.readFileSync(tmp + '/' + f, 'utf8'); } catch { return 0; } };
+    fs.writeFileSync(home + '/args.json', JSON.stringify(a));
     (async () => { console.log('@T@Two streams'); await new Promise(r => setTimeout(r, 1500));
       console.log('@S@1|1|[{"filesize": 1000000}, {"filesize_approx": 200000}]|1200000');
       for (const [f, size] of [['v|1.mp4', 1e6], ['a.m4a', 2e5]]) { if (at(f) === size) { console.log('@P@NA|' + size + '|NA|NA|' + f); continue; }
         for (let n = at(f); n < size;) { n = Math.min(size, n + 20000); fs.writeFileSync(tmp + '/' + f, String(n)); console.log('@P@' + n + '|' + size + '|NA|NA|' + f); await new Promise(r => setTimeout(r, 50)); } }
       fs.writeFileSync(home + '/two.mp4', Buffer.alloc(1190000)); console.log('@F@' + home + '/two.mp4'); })();`, { mode: 0o755 });
+  await t('a page title cannot expand variables in the engine\'s file name', async () => {
+    await post('add', { url: labUrl('page2'), title: '~/${HOME} $HOME %USERNAME%\u202e' }); lab['page2'] = lab['page'] = { data: Buffer.from('<html>'), type: 'text/html' };
+    const id = (await list()).at(-1).id, f = out('args.json'); for (let i = 0; i < 60 && !fs.existsSync(f); i++) await sleep(100); await sleep(100); const a = JSON.parse(fs.readFileSync(f)), o = a[a.indexOf('-o') + 1];
+    await post('remove', { id }); assert(!/\$|^~|\u202e|(^|[^%])%USER/.test(o), o); assert(/HOME/.test(o), o); await sleep(300);
+  });
   await t('site job: total covers both streams, percent never drops, resume is not counted twice', async () => {
     lab['page'] = { data: Buffer.from('<html>'), type: 'text/html' }; const id = await add('page'); let last = 0, paused = false;
     const j = await until(id, j => {

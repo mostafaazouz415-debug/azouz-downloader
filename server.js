@@ -45,6 +45,7 @@ function start(j) {
   const ctl = new AbortController();
   active.set(j.id, ctl);
   Object.assign(j, { status: 'running', error: '', errorCode: null, speed: 0, eta: null });
+  if (j.activeMs === undefined && !j.percent && !receivedBytes(j)) j.bytes = j.activeMs = 0; // a v1.8 job with progress keeps unknown time: its first part was never timed
   if (j.addedAt) j.startedAt ||= Date.now(); // a v1.8 job may have started before, so its first start stays unknown
   run(j, ctl.signal)
     .then(() => { Object.assign(j, { status: 'done', percent: 100, finishedAt: Date.now() }); if (j.file && fs.existsSync(j.file)) j.total = fs.statSync(j.file).size; fs.rmSync(tmpDir(j), { recursive: true, force: true }); })
@@ -60,7 +61,7 @@ async function run(j, signal) {
   try { fs.mkdirSync(j.dir ||= OUT, { recursive: true }); } catch { throw new Error('مش قادر أوصل لمكان الحفظ: ' + j.dir); }
   let p = null;
   for (let tries = 1; j.quality !== 'mp3'; tries++) {
-    try { p = await probe(j, signal); break; } catch (e) {
+    try { p = await probe(j, signal); if (p && j.segs) p.same = await same(j, p.total, p.tag, j.url, signal); break; } catch (e) {
       if (signal.aborted) throw e;
       if (!j.segs) break; // nothing downloaded yet: let yt-dlp try
       if (tries > OFFLINE_TRIES) throw stopped('الاتصال اتقطع');
@@ -79,7 +80,8 @@ function meter(j, onTick) {
   let at = performance.now(), idle = 0;
   const sample = () => {
     const now = performance.now(), ms = now - at, got = m.got; at = now; m.got = 0; idle += ms;
-    if (got) { j.bytes = (j.bytes || 0) + got; j.activeMs = (j.activeMs || 0) + Math.min(idle, 10000); idle = 0; }
+    if (got && j.activeMs !== undefined) { j.bytes += got; j.activeMs += Math.min(idle, 10000); }
+    if (got) idle = 0;
     if (ms < 500) return; // too short to read a speed from
     j.speed = got / ms * 1000; j.peakSpeed = Math.max(j.peakSpeed || 0, j.speed);
     j.eta = j.total && j.speed ? Math.max(0, j.total - receivedBytes(j)) / j.speed : null;
@@ -103,7 +105,9 @@ const OFFLINE_TRIES = 25; // about 6 minutes, enough for a router restart
 const EXPIRED = 'اللينك انتهت صلاحيته أو الموقع رفضه. افتح الصفحة تاني وابعت الفيديو من جديد.';
 const CHANGED = 'الملف اتغيّر على السيرفر أو السيرفر مبقاش بيقبل الاستكمال. اللي نزل محفوظ: غيّر اللينك، أو امسح التحميل وضيفه من جديد.';
 const stopped = why => new Error('التحميل وقف: ' + why + '. دوس استكمال لما النت يرجع.');
-const same = (j, total, tag) => total > 0 && j.total === total && !(j.tag && tag && j.tag.replace(/^W\//, '') !== tag.replace(/^W\//, ''));
+const bare = tag => tag.replace(/^W\//, '');
+// two tags decide; with either one missing only the content can tell
+const same = async (j, total, tag, url, signal, segs) => total > 0 && j.total === total && (j.tag && tag ? bare(j.tag) === bare(tag) : sameBytes(j, url, signal, segs));
 function tagOf(r) {
   const mod = r.headers.get('last-modified') || '', now = Date.parse(r.headers.get('date')) || Date.now();
   return r.headers.get('etag') || (now - Date.parse(mod) < 60000 ? '' : mod); // some servers stamp every reply with the current time: that identifies nothing
@@ -118,7 +122,8 @@ async function probe(j, signal) {
   const total = r.status === 206 ? +(r.headers.get('content-range') || '').split('/')[1] || 0 : 0;
   return { total, tag: tagOf(r), name: fileName(j, r, type) };
 }
-const clean = s => s.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+const clean = s => s.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[<>:"/\\|?*\x00-\x1f\x7f-\x9f]/g, '_'); // the first set can make movie[RLO]4pm.exe read as movieexe.mp4
+const RESERVED = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])\s*(?:\.|$)|^desktop\.ini$/i; // Windows devices, whatever the extension
 function fileName(j, r, type) {
   const cd = r.headers.get('content-disposition') || '';
   const m = /filename\*=(?:UTF-8'')([^;]+)/i.exec(cd) || /filename="?([^";]+)/i.exec(cd);
@@ -127,11 +132,12 @@ function fileName(j, r, type) {
   let ext = path.extname(n);
   if (!ext) ext = '.' + (type.split(/[/;]/)[1] || 'bin').replace('quicktime', 'mov').replace('mpeg', 'mp3').replace('octet-stream', 'bin');
   const base = !m && j.pageTitle ? j.pageTitle : path.basename(n, path.extname(n));
-  return (clean(base).slice(0, 150).replace(/^[. ]+|[. ]+$/g, '') || 'video') + clean(ext).slice(0, 10).trim();
+  const name = ((clean(base).slice(0, 150).replace(/^[.\s]+|[.\s]+$/g, '') || 'video') + clean(ext).slice(0, 10)).replace(/[.\s]+$/, '');
+  return RESERVED.test(name) ? '_' + name : name;
 }
 async function direct(j, p, signal) {
   const file = path.join(tmpDir(j), 'data.part');
-  const kept = j.segs && fs.existsSync(file), fresh = !kept || !same(j, p.total, p.tag);
+  const kept = j.segs && fs.existsSync(file), fresh = !kept || !p.same;
   if (fresh && kept && j.total && received(j)) throw new Error(CHANGED); // never wipe a part that could have been continued
   if (fresh) {
     const n = p.total > 1e6 ? CONNECTIONS : 1, size = Math.ceil(p.total / n);
@@ -139,7 +145,7 @@ async function direct(j, p, signal) {
       : [{ start: 0, pos: 0, end: null }];
   }
   if (fresh || !j.saved) j.saved = structuredClone(j.segs); // what is on disk now, until the first flush
-  Object.assign(j, { total: p.total, tag: p.tag, title: p.name, noResume: !p.total });
+  Object.assign(j, { total: p.total, tag: p.tag || (!fresh && j.tag) || '', title: p.name, noResume: !p.total });
   const fh = await fs.promises.open(file, fresh ? 'w+' : 'r+');
   const flush = async () => { const s = structuredClone(j.segs); await fh.datasync(); j.saved = s; };
   const stop = new AbortController(), sig = AbortSignal.any([signal, stop.signal]);
@@ -148,7 +154,7 @@ async function direct(j, p, signal) {
   const m = meter(j, () => { percent(); flushing = flushing.then(flush).then(save).catch(() => {}); });
   try {
     if (fresh && p.total) await fh.truncate(p.total);
-    const parts = j.segs.map(s => segment(j, s, fh, sig, m));
+    const parts = j.segs.map(s => segment(j, s, fh, sig, m, p.tag));
     try { await Promise.all(parts); } catch (e) { stop.abort(); await Promise.allSettled(parts); throw e; }
   } finally {
     m.stop(); percent(); await flushing;
@@ -163,23 +169,44 @@ async function direct(j, p, signal) {
     try { await fs.promises.copyFile(file, copy); fs.renameSync(copy, dest = free()); } catch (e) { fs.rmSync(copy, { force: true }); throw e; }
   }
   j.file = dest;
+  if (process.platform === 'win32') try { fs.writeFileSync(dest + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\n'); } catch {} // mark of the web, so SmartScreen checks programs; FAT drives have no streams
 }
-async function sameBytes(j, url) { // no tag to compare: check the end of each downloaded piece against the new link
+// Compares what is on disk with the link: per piece its first and last 16 KB and 4 random spots, or all of it when small.
+// Any different video, archive or build shows up at once. shortcut: an edit of a few bytes outside those spots is missed; only a tag from the server or a full download can catch that.
+const SPOT = 16384;
+async function sameBytes(j, url, signal, segs = j.segs) {
+  const parts = segs.filter(s => s.pos > s.start).map(s => ({ ...s })), all = j.segs.some(s => s.pos > s.start);
+  if (!parts.length) return all ? sameBytes(j, url, signal) : true;
   const fh = await fs.promises.open(path.join(tmpDir(j), 'data.part'), 'r').catch(() => null); if (!fh) return false;
-  try {
-    for (const s of j.saved || j.segs) {
-      const size = Math.min(s.pos - s.start, 65536), from = s.pos - size; if (!size) continue;
-      const r = await fetch(url, { headers: headers(j, `bytes=${from}-${s.pos - 1}`), signal: AbortSignal.timeout(STALL) });
-      if (r.status !== 206 || +r.headers.get('content-length') !== size) { await r.body?.cancel(); return false; }
-      const old = Buffer.alloc(size); await fh.read(old, 0, size, from);
-      if (!old.equals(Buffer.from(await r.arrayBuffer()))) return false;
+  const read = async (from, size) => { const b = Buffer.alloc(size); await fh.read(b, 0, size, from); return b; }, flat = b => b.every(x => x === b[0]);
+  let telling = false; // a run of zeros is the same in every file and proves nothing
+  const check = async ({ start, pos }) => {
+    const last = pos - SPOT, spots = [];
+    if (pos - start <= SPOT * 6) spots.push([start, pos - start]);
+    else {
+      spots.push([start, SPOT], [last, SPOT]);
+      for (let i = 0; i < 4; i++) { let at; for (let n = 0; n < 8; n++) { at = crypto.randomInt(start, last); if (!flat(await read(at, SPOT))) break; } spots.push([at, SPOT]); }
+    }
+    for (const [at, size] of spots) {
+      const old = await read(at, size), r = await fetch(url, { headers: headers(j, `bytes=${at}-${at + size - 1}`), signal: AbortSignal.any([signal, AbortSignal.timeout(STALL)]) });
+      if (r.status !== 206 || !(r.headers.get('content-range') || '').startsWith(`bytes ${at}-`)) { await r.body?.cancel(); if (r.ok) return false; throw new Error('السيرفر رد بكود ' + r.status); }
+      let n = 0;
+      for await (const c of r.body) { const now = c.subarray(0, size - n); if (!old.subarray(n, n + now.length).equals(now)) return false; if ((n += now.length) === size) break; }
+      if (n < size) throw new TypeError('short reply');
+      telling ||= !flat(old);
     }
     return true;
-  } catch { return false; } finally { await fh.close(); }
+  };
+  try {
+    const done = await Promise.allSettled(parts.map(check)), bad = done.find(d => d.reason);
+    if (done.some(d => d.value === false)) return false;
+    if (bad) throw bad.reason; // could not compare: that is not a different file
+  } finally { await fh.close(); }
+  return telling || (parts.length < j.segs.filter(s => s.pos > s.start).length && sameBytes(j, url, signal));
 }
 const received = j => j.segs.reduce((a, s) => a + s.pos - s.start, 0);
 
-async function segment(j, s, fh, signal, m) {
+async function segment(j, s, fh, signal, m, probed) {
   for (let tries = 0; s.end === null || s.pos <= s.end;) {
     const before = s.pos, quiet = new AbortController(), timer = setTimeout(() => quiet.abort(new TypeError('stalled')), STALL);
     try {
@@ -188,21 +215,23 @@ async function segment(j, s, fh, signal, m) {
       const from = /^bytes (\d+)-/.exec(r.headers.get('content-range') || '');
       if (s.end === null ? !r.ok : r.status !== 206 || !from || +from[1] !== s.pos) { await r.body?.cancel(); throw Object.assign(new Error('السيرفر رد بكود ' + r.status), { final: s.end !== null && [401, 403, 404, 410].includes(r.status) && EXPIRED }); }
       const total = +r.headers.get('content-range')?.split('/')[1];
-      if (s.end !== null && !same(j, total || j.total, tagOf(r))) { await r.body?.cancel(); throw Object.assign(new Error(CHANGED), { final: CHANGED }); } // two versions must never end up in one file
+      const tag = tagOf(r), sure = !tries && tag === probed; // the first request follows the probe, which was just compared
+      if (s.end !== null && !(sure && (total || j.total) === j.total) && !await same(j, total || j.total, tag, j.url, signal, [s])) { await r.body?.cancel(); throw Object.assign(new Error(CHANGED), { final: CHANGED }); } // two versions must never end up in one file
       for await (let chunk of r.body) {
         timer.refresh();
         if (s.end !== null) chunk = chunk.subarray(0, s.end + 1 - s.pos);
         for (let o = 0; o < chunk.length;) { const { bytesWritten } = await fh.write(chunk, o, chunk.length - o, s.pos); o += bytesWritten; s.pos += bytesWritten; m.got += bytesWritten; }
+        if (s.end !== null && s.pos > s.end) break; // the server may keep talking
       }
       if (s.end === null) return;
       if (s.pos <= s.end) throw new TypeError('short reply');
     } catch (e) {
       if (signal.aborted) throw e;
       tries = s.pos > before && s.end !== null ? 1 : tries + 1;
-      const offline = e instanceof TypeError; // fetch and dead connections; a server that answers with an error gets fewer chances
+      const offline = e instanceof TypeError || e.name === 'TimeoutError'; // fetch and dead connections; a server that answers with an error gets fewer chances
       if (tries > (offline ? OFFLINE_TRIES : 6)) throw e.final ? new Error(e.final) : stopped(offline ? 'الاتصال اتقطع' : e.message);
       await sleep(Math.min(1000 * 2 ** tries, RETRY), signal);
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); quiet.abort(); } // also closes a reply that was not read to its end
   }
 }
 
@@ -218,9 +247,10 @@ function explain(err, url) {
 }
 function ytdlp(j, signal) {
   needEngine();
+  // yt-dlp expands %(field)s, $NAME, ${NAME} and a leading ~ in -o, and the title comes from the web page
   const args = [...COMMON, ...formatArgs(j.quality), '--newline', '--progress', '--no-simulate', '--continue',
     '-N', String(CONNECTIONS), '--retries', '20', '--fragment-retries', '20',
-    '-P', 'home:' + j.dir, '-P', 'temp:' + tmpDir(j), '--windows-filenames', '-o', j.pageTitle ? `${clean(j.pageTitle).slice(0, 100).trim().replace(/%/g, '%%')} [${j.id.slice(0, 4)}].%(ext)s` : '%(title).120B [%(id)s].%(ext)s',
+    '-P', 'home:' + j.dir, '-P', 'temp:' + tmpDir(j), '--windows-filenames', '-o', j.pageTitle ? `${clean(j.pageTitle).slice(0, 100).trim().replace(/%/g, '%%').replace(/\$/g, '＄').replace(/^~/, '～')} [${j.id.slice(0, 4)}].%(ext)s` : '%(title).120B [%(id)s].%(ext)s',
     '--print', 'before_dl:@T@%(title)s', '--print', 'before_dl:@S@%(playlist_autonumber|1)s|%(n_entries|1)s|%(requested_formats.:.{filesize,filesize_approx})j|%(filesize,filesize_approx|0)s', '--print', 'after_move:@F@%(filepath)s',
     '--progress-template', 'download:@P@%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.fragment_count)s|%(progress.filename)s'];
   if (j.referer) args.push('--referer', j.referer);
@@ -342,11 +372,11 @@ const actions = {
     const find = () => { const j = jobs.find(j => j.id === id); if (!j || j.status === 'done') throw new Error('التحميل ده خلص أو اتمسح من القايمة.'); return j; };
     const j = find(), n = request({ url, referer: j.referer });
     if (j.segs) {
-      const p = await probe(n, AbortSignal.timeout(STALL)).catch(() => null);
+      const p = await probe(n, AbortSignal.timeout(STALL)).then(async p => { if (p?.total) p.same = await same(j, p.total, p.tag, n.url, AbortSignal.timeout(60000)); return p; }).catch(() => null);
       if (!p) throw new Error('اللينك الجديد مش شغال أو مش لينك ملف مباشر. اللي نزل محفوظ زي ما هو.');
       if (!p.total || !j.total) throw new Error('السيرفر ده مش بيقبل الاستكمال، فاللينك متغيّرش. اللي نزل محفوظ زي ما هو.');
-      if (!same(j, p.total, p.tag) || !(j.tag && p.tag || await sameBytes(j, n.url))) throw new Error('اللينك الجديد لملف تاني غير اللي بيتحمّل، فاللينك متغيّرش. اللي نزل محفوظ زي ما هو.');
-      find().tag = p.tag;
+      if (!p.same) throw new Error('اللينك الجديد لملف تاني غير اللي بيتحمّل، فاللينك متغيّرش. اللي نزل محفوظ زي ما هو.');
+      find().tag = p.tag || j.tag;
     } else if (active.has(id) || receivedBytes(j) !== 0) throw new Error('التحميل ده جاي من صفحة موقع، ومينفعش أتأكد إن اللينك الجديد لنفس الفيديو. اللي نزل محفوظ زي ما هو، وضيف اللينك كتحميل جديد.');
     j.url = n.url; actions.resume(j);
   },
