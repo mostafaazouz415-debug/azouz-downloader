@@ -47,6 +47,7 @@ Needs Windows and [Node.js](https://nodejs.org).
 powershell -ExecutionPolicy Bypass -File setup.ps1      # fetch yt-dlp and FFmpeg, checked by SHA-256
 node server.js                                          # open http://127.0.0.1:8765
 node test.js                                            # self-check: pause, resume, crash recovery, request security, translations
+node test-ui.js                                         # the window in a real browser; first: npm install --no-save playwright-core@1.63.0
 powershell -ExecutionPolicy Bypass -File app\build.ps1  # build dist\Azouz-Downloader-Setup.exe
 ```
 

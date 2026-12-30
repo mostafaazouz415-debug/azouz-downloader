@@ -72,8 +72,8 @@ nav [aria-current]{background:color-mix(in srgb,var(--brand) 12%,var(--bg))!impo
 /* table */
 main{grid-area:main;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface);border-inline-start:1px solid var(--line)}
 #scroll{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:thin;scroll-padding-top:32px;display:flex;flex-direction:column;position:relative}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 84px 216px 88px 92px 92px 48px;align-items:center;position:relative}
-.row>*{padding-inline:8px;min-width:0}.row>.name{padding-inline:16px 8px}.row>.stat{padding-inline:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 80px 224px 96px 90px 90px 48px;align-items:center;position:relative}
+.row>*{padding-inline:6px;min-width:0}.row>.name{padding-inline:16px 8px}
 .head{position:sticky;top:0;z-index:2;height:32px;background:var(--raised);border-block-end:1px solid var(--line);color:var(--mute);font-size:12px;line-height:16px}
 .head button{height:31px;padding:0;gap:4px;border:0;border-radius:0;background:none!important}.head button:hover{color:var(--ink)}.head :focus-visible{outline-offset:-2px}
 .head svg{visibility:hidden}.head [aria-sort] button{color:var(--ink);font-weight:600}.head [aria-sort] svg{visibility:visible}.head [aria-sort=ascending] svg{transform:scaleY(-1)}
@@ -137,10 +137,10 @@ dialog{border:1px solid var(--line);border-radius:var(--radius);background:var(-
   .total{margin:0;margin-inline-start:auto;padding:0;border:0;display:flex;gap:6px;align-items:baseline;white-space:nowrap}#speed{font-size:13px;line-height:18px}#hist,#line{display:none}
   #facts{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(max-width:859.98px){.row{grid-template-columns:minmax(0,1fr) 84px 216px 88px 92px 48px}.added{display:none}}
-@media(max-width:739.98px){.row{grid-template-columns:minmax(0,1fr) 216px 88px 92px 48px}.size{display:none}}
+@media(max-width:859.98px){.row{grid-template-columns:minmax(0,1fr) 80px 224px 96px 90px 48px}.added{display:none}}
+@media(max-width:739.98px){.row{grid-template-columns:minmax(0,1fr) 224px 96px 90px 48px}.size{display:none}}
 @media(max-width:719.98px){#bClear,#bFolder,#bar hr.last{display:none}#bar .more{display:inline-flex!important}}
-@media(max-width:639.98px){#search{width:112px}#bar button{padding:0 8px}nav button{padding:0 8px}.row{grid-template-columns:minmax(0,1fr) 216px 88px 48px}.fin{display:none}}
+@media(max-width:659.98px){#search{width:112px}#bar button{padding:0 8px}nav button{padding:0 8px}.row{grid-template-columns:minmax(0,1fr) 224px 96px 48px}.fin{display:none}}
 @media(max-width:559.98px){
   body{grid-template:"head" auto "side" auto "bar" auto "note" auto "main" minmax(0,1fr) "foot" auto/minmax(0,1fr)}
   header{flex-wrap:wrap;padding:8px 12px 4px}.brand{flex:1;width:auto;min-width:0}.brand>div{position:static;width:auto;height:auto;clip-path:none}#speed2{display:block}
@@ -264,7 +264,7 @@ const primary = j => ({ running: 'pause', queued: 'pause', paused: 'resume', err
 function describe(j) { // the status cell
   const p = percent(j), s = state(j), saved = j.received ? F(T('محفوظ {x}'), { x: size(j.received) }) : '', stopped = j.resumable === false ? T('هيبدأ من الأول') : saved, at = p === null ? '' : ' ' + pct(p);
   return { running: { icon: 'down', word: p === null ? F(T('نزل {x}'), { x: size(j.received || 0) }) : pct(p), end: j.eta ? F(T('فاضل {t}'), { t: time(j.eta) }) : '', bar: p ?? -1 },
-    queued: { icon: 'clock', word: saved ? F(T('في الانتظار، محفوظ {x}'), { x: size(j.received) }) : T('في الانتظار') },
+    queued: { icon: 'clock', word: T('في الانتظار'), end: saved },
     paused: { icon: 'pause', word: T('متوقف') + at, end: stopped, bar: p ?? 0 },
     error: { icon: 'alert', word: T('وقف') + at, end: stopped, bar: p ?? 0 },
     expired: { icon: 'link', word: T('اللينك انتهى'), end: saved, bar: p ?? 0 },
@@ -277,7 +277,9 @@ const tell = e => oops(e instanceof TypeError ? T('البرنامج مقفول. 
 async function send(a, list = [{}]) { oops(''); for (const b of list) await post(a, b).catch(tell); return draw(); }
 function ask(q, line, yes) {
   put($('askQ'), q); put($('askP'), line); put($('askYes'), yes); $('ask').showModal();
-  return new Promise(ok => { $('askYes').onclick = () => $('ask').close('yes'); $('askNo').onclick = () => $('ask').close(''); $('ask').onclose = () => { ok($('ask').returnValue === 'yes'); $('ask').returnValue = ''; }; });
+  return new Promise(ok => { // answered on the click: the close event comes later and could cancel the next question
+    const say = v => { $('ask').close(); ok(v); }; $('askYes').onclick = () => say(true); $('askNo').onclick = () => say(false); $('ask').oncancel = e => { e.preventDefault(); say(false); };
+  });
 }
 function sure(a, js) {
   const one = js[0], n = js.length, kept = js.reduce((s, j) => s + (j.status === 'done' ? 0 : j.received || 0), 0), all = js.reduce((s, j) => s + (j.total || 0), 0), name = iso(one.title);

@@ -7,5 +7,6 @@
 # engine (setup.ps1 fetches it) and build output
 /bin/
 /dist/
+/node_modules/
 *.exe
 *.log

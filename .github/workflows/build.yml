@@ -12,6 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: node test.js
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.63.0 # for this run only, drives the runner's own Edge
+      - run: node test-ui.js
       - run: ./setup.ps1
         shell: powershell
       - run: ./app/build.ps1
