@@ -23,6 +23,12 @@ const ERRORS = {
   'الفيديو محمي بـ DRM ومش هينفع يتحمّل.': 'This video is DRM protected and cannot be downloaded.', 'المحرك وقف بكود ': 'The engine stopped with code ', 'ملقتش Chrome ولا Edge على الجهاز.': 'Chrome or Edge was not found on this computer.', 'الطلب ده خلص. ابعت الفيديو من جديد.': 'This request is finished. Send the video again.',
   'معرفتش أجيب معلومات الفيديو.': 'Could not get the video details.', 'مفيش فيديو في الصفحة دي.': 'There is no video on this page.', 'اللينك مش صحيح': 'The link is not valid', 'شباك اختيار المكان مفتوح بالفعل.': 'The folder window is already open.',
   'الملف مش موجود. غالبًا اتنقل أو اتمسح أو اتغيّر اسمه.': 'File not found. It was probably moved, deleted or renamed.', 'الملف متمسحش. اقفله لو مفتوح في برنامج تاني وجرّب تاني.': 'The file was not deleted. Close it if another program is using it and try again.',
+  'الملف اتغيّر على السيرفر أو السيرفر مبقاش بيقبل الاستكمال. اللي نزل محفوظ: غيّر اللينك، أو امسح التحميل وضيفه من جديد.': 'The file changed on the server, or the server no longer allows resuming. What you downloaded is kept: change the link, or remove the download and add it again.',
+  'التحميل ده خلص أو اتمسح من القايمة.': 'This download has finished or was removed from the list.',
+  'التحميل ده جاي من صفحة موقع، ومينفعش أتأكد إن اللينك الجديد لنفس الفيديو. اللي نزل محفوظ زي ما هو، وضيف اللينك كتحميل جديد.': 'This download comes from a web page, so the new link cannot be checked against it. What you downloaded is untouched; add the link as a new download.',
+  'اللينك الجديد مش شغال أو مش لينك ملف مباشر. اللي نزل محفوظ زي ما هو.': 'The new link does not work or is not a direct file link. What you downloaded is untouched.',
+  'السيرفر ده مش بيقبل الاستكمال، فاللينك متغيّرش. اللي نزل محفوظ زي ما هو.': 'This server does not allow resuming, so the link was not changed. What you downloaded is untouched.',
+  'اللينك الجديد لملف تاني غير اللي بيتحمّل، فاللينك متغيّرش. اللي نزل محفوظ زي ما هو.': 'The new link is for a different file, so the link was not changed. What you downloaded is untouched.',
 };
 const EN = globalThis.document?.documentElement.lang === 'en';
 const T = s => (EN && Object.hasOwn(WORDS, s) ? WORDS[s] : s);

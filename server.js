@@ -5,8 +5,9 @@ const { spawn } = require('child_process');
 const DIR = process.env.DM_DIR || __dirname, PORT = +process.env.DM_PORT || 8765;
 // an installed copy saves to the user's Downloads; a folder that already has its own downloads keeps using it
 const OWN = path.join(DIR, 'downloads'), OUT = fs.existsSync(OWN) ? OWN : path.join(require('os').homedir(), 'Downloads', 'Azouz Downloader'), TMP = path.join(DIR, '.partial'), DB = path.join(DIR, 'jobs.json'), SET = path.join(DIR, 'settings.json');
-const BIN = path.join(__dirname, 'bin'), YT = path.join(BIN, 'yt-dlp.exe');
+const BIN = process.env.DM_BIN || path.join(__dirname, 'bin'), YT = path.join(BIN, 'yt-dlp.exe');
 const MAX_ACTIVE = 3, CONNECTIONS = 8;
+const STALL = +process.env.DM_STALL || 30000, RETRY = +process.env.DM_RETRY || 15000; // ms: silence before a connection counts as dead, longest wait between retries
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(TMP, { recursive: true });
 
@@ -17,18 +18,21 @@ try { const s = JSON.parse(fs.readFileSync(SET, 'utf8')); folder = s.folder || O
 const saveSettings = () => fs.writeFileSync(SET, JSON.stringify({ folder, lang, linked }));
 
 let jobs = [];
-if (fs.existsSync(DB)) jobs = JSON.parse(fs.readFileSync(DB, 'utf8'));
+if (fs.existsSync(DB)) try { jobs = JSON.parse(fs.readFileSync(DB, 'utf8')); if (!Array.isArray(jobs)) throw new Error('not a list'); }
+catch (e) { console.log('jobs.json is unreadable, kept as jobs.json.bad: ' + e.message); jobs = []; fs.renameSync(DB, DB + '.bad-' + Date.now()); } // a power cut must not stop the app from opening
 for (const j of jobs) if (j.status === 'running') j.status = 'queued'; // closed mid-download: carry on
 const active = new Map();
 
 function save() {
   // segs on disk come from the last flushed snapshot, so a power cut never leaves holes in the file
   const data = jobs.map(({ saved, ...j }) => (saved ? { ...j, segs: saved } : j));
-  fs.writeFileSync(DB + '.tmp', JSON.stringify(data));
-  fs.renameSync(DB + '.tmp', DB);
+  try {
+    fs.writeFileSync(DB + '.tmp', JSON.stringify(data), { flush: true });
+    fs.renameSync(DB + '.tmp', DB);
+  } catch (e) { console.log('could not save the list, trying again soon: ' + e.message); } // full disk or an antivirus holding the file
 }
 const tmpDir = j => path.join(TMP, j.id);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = (ms, signal) => require('timers/promises').setTimeout(ms, undefined, { signal });
 
 function pump() {
   for (const j of jobs) {
@@ -40,10 +44,11 @@ function pump() {
 function start(j) {
   const ctl = new AbortController();
   active.set(j.id, ctl);
-  Object.assign(j, { status: 'running', error: '', speed: 0, eta: null });
+  Object.assign(j, { status: 'running', error: '', errorCode: null, speed: 0, eta: null });
+  if (j.addedAt) j.startedAt ||= Date.now(); // a v1.8 job may have started before, so its first start stays unknown
   run(j, ctl.signal)
-    .then(() => { Object.assign(j, { status: 'done', percent: 100 }); if (j.file && fs.existsSync(j.file)) j.total = fs.statSync(j.file).size; fs.rmSync(tmpDir(j), { recursive: true, force: true }); })
-    .catch(e => { if (!ctl.signal.aborted) { j.status = 'error'; j.error = e.message; } })
+    .then(() => { Object.assign(j, { status: 'done', percent: 100, finishedAt: Date.now() }); if (j.file && fs.existsSync(j.file)) j.total = fs.statSync(j.file).size; fs.rmSync(tmpDir(j), { recursive: true, force: true }); })
+    .catch(e => { if (!ctl.signal.aborted) { j.status = 'error'; j.error = e.message; j.errorCode = e.message === EXPIRED ? 'expired' : null; } })
     .finally(() => {
       active.delete(j.id); j.speed = 0; j.eta = null;
       if (!jobs.includes(j)) fs.rmSync(tmpDir(j), { recursive: true, force: true, maxRetries: 5 });
@@ -53,22 +58,65 @@ function start(j) {
 async function run(j, signal) {
   fs.mkdirSync(tmpDir(j), { recursive: true });
   try { fs.mkdirSync(j.dir ||= OUT, { recursive: true }); } catch { throw new Error('مش قادر أوصل لمكان الحفظ: ' + j.dir); }
-  const p = j.quality === 'mp3' ? null : await probe(j, signal).catch(e => { if (signal.aborted || j.segs) throw e; return null; });
+  let p = null;
+  for (let tries = 1; j.quality !== 'mp3'; tries++) {
+    try { p = await probe(j, signal); break; } catch (e) {
+      if (signal.aborted) throw e;
+      if (!j.segs) break; // nothing downloaded yet: let yt-dlp try
+      if (tries > OFFLINE_TRIES) throw stopped('الاتصال اتقطع');
+      await sleep(Math.min(1000 * 2 ** tries, RETRY), signal);
+    }
+  }
   if (p) return direct(j, p, signal);
-  if (j.segs) throw new Error('اللينك انتهت صلاحيته أو الموقع رفضه. افتح الصفحة تاني وابعت الفيديو من جديد.');
+  if (j.segs) throw new Error(EXPIRED);
   return ytdlp(j, signal);
 }
 
+/* ---------- figures ---------- */
+// Bytes and time are only added together, once a second, so a crash or a request in between never sees one without the other.
+// Silence longer than 10 s (network down, laptop asleep) is not download time.
+function meter(j, onTick) {
+  let at = performance.now(), idle = 0;
+  const sample = () => {
+    const now = performance.now(), ms = now - at, got = m.got; at = now; m.got = 0; idle += ms;
+    if (got) { j.bytes = (j.bytes || 0) + got; j.activeMs = (j.activeMs || 0) + Math.min(idle, 10000); idle = 0; }
+    if (ms < 500) return; // too short to read a speed from
+    j.speed = got / ms * 1000; j.peakSpeed = Math.max(j.peakSpeed || 0, j.speed);
+    j.eta = j.total && j.speed ? Math.max(0, j.total - receivedBytes(j)) / j.speed : null;
+  };
+  const timer = setInterval(() => { sample(); onTick(); }, 1000);
+  const m = { got: 0, stop() { clearInterval(timer); sample(); } };
+  return m;
+}
+const receivedBytes = j => (j.status === 'done' ? j.total || j.received || null : j.segs ? received(j) : j.received ?? (j.addedAt ? 0 : null));
+function view(j) {
+  const avg = j.activeMs ? Math.round(j.bytes / j.activeMs * 1000) : null, name = j.file || (j.segs ? j.title : '');
+  let host = ''; try { host = new URL(j.url).hostname.replace(/^www\./, ''); } catch {}
+  return { id: j.id, title: j.title, status: j.status, percent: j.percent, speed: j.speed, eta: j.eta, total: j.total, error: j.error, errorCode: j.errorCode ?? null, noResume: j.noResume,
+    addedAt: j.addedAt ?? null, startedAt: j.startedAt ?? null, finishedAt: j.finishedAt ?? null, received: receivedBytes(j),
+    avgSpeed: avg, peakSpeed: avg && Math.max(avg, Math.round(j.peakSpeed || 0)), activeMs: j.activeMs === undefined ? null : Math.round(j.activeMs),
+    host, ext: path.extname(name).slice(1).toLowerCase(), quality: j.quality ?? null, resumable: j.noResume === undefined ? null : !j.noResume };
+}
+
 /* ---------- direct files ---------- */
+const OFFLINE_TRIES = 25; // about 6 minutes, enough for a router restart
+const EXPIRED = 'اللينك انتهت صلاحيته أو الموقع رفضه. افتح الصفحة تاني وابعت الفيديو من جديد.';
+const CHANGED = 'الملف اتغيّر على السيرفر أو السيرفر مبقاش بيقبل الاستكمال. اللي نزل محفوظ: غيّر اللينك، أو امسح التحميل وضيفه من جديد.';
+const stopped = why => new Error('التحميل وقف: ' + why + '. دوس استكمال لما النت يرجع.');
+const same = (j, total, tag) => total > 0 && j.total === total && !(j.tag && tag && j.tag.replace(/^W\//, '') !== tag.replace(/^W\//, ''));
+function tagOf(r) {
+  const mod = r.headers.get('last-modified') || '', now = Date.parse(r.headers.get('date')) || Date.now();
+  return r.headers.get('etag') || (now - Date.parse(mod) < 60000 ? '' : mod); // some servers stamp every reply with the current time: that identifies nothing
+}
 const headers = (j, range) => ({ 'user-agent': UA, 'accept-encoding': 'identity', range, ...(j.referer && { referer: j.referer }) });
 
 async function probe(j, signal) {
-  const r = await fetch(j.url, { headers: headers(j, 'bytes=0-0'), signal });
+  const r = await fetch(j.url, { headers: headers(j, 'bytes=0-0'), signal: AbortSignal.any([signal, AbortSignal.timeout(STALL)]) });
   await r.body?.cancel();
   const type = r.headers.get('content-type') || '';
   if (!r.ok || !type || /html|mpegurl|dash\+xml|json|xml|^text\//i.test(type) || /\.(m3u8|mpd)$/i.test(new URL(r.url).pathname)) return null;
   const total = r.status === 206 ? +(r.headers.get('content-range') || '').split('/')[1] || 0 : 0;
-  return { total, tag: r.headers.get('etag') || r.headers.get('last-modified') || '', name: fileName(j, r, type) };
+  return { total, tag: tagOf(r), name: fileName(j, r, type) };
 }
 const clean = s => s.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
 function fileName(j, r, type) {
@@ -83,64 +131,78 @@ function fileName(j, r, type) {
 }
 async function direct(j, p, signal) {
   const file = path.join(tmpDir(j), 'data.part');
-  const fresh = !p.total || !j.segs || j.total !== p.total || j.tag !== p.tag || !fs.existsSync(file);
+  const kept = j.segs && fs.existsSync(file), fresh = !kept || !same(j, p.total, p.tag);
+  if (fresh && kept && j.total && received(j)) throw new Error(CHANGED); // never wipe a part that could have been continued
   if (fresh) {
     const n = p.total > 1e6 ? CONNECTIONS : 1, size = Math.ceil(p.total / n);
     j.segs = p.total ? Array.from({ length: n }, (_, i) => ({ start: i * size, pos: i * size, end: Math.min((i + 1) * size, p.total) - 1 }))
       : [{ start: 0, pos: 0, end: null }];
-    delete j.saved;
   }
+  if (fresh || !j.saved) j.saved = structuredClone(j.segs); // what is on disk now, until the first flush
   Object.assign(j, { total: p.total, tag: p.tag, title: p.name, noResume: !p.total });
   const fh = await fs.promises.open(file, fresh ? 'w+' : 'r+');
   const flush = async () => { const s = structuredClone(j.segs); await fh.datasync(); j.saved = s; };
   const stop = new AbortController(), sig = AbortSignal.any([signal, stop.signal]);
-  let last = received(j), flushing = Promise.resolve();
-  const tick = setInterval(() => {
-    const now = received(j);
-    j.speed = now - last; last = now;
-    if (j.total) { j.percent = now / j.total * 100; j.eta = j.speed ? (j.total - now) / j.speed : null; }
-    flushing = flushing.then(flush).then(save).catch(() => {});
-  }, 1000);
+  let flushing = Promise.resolve();
+  const percent = () => { if (j.total) j.percent = received(j) / j.total * 100; };
+  const m = meter(j, () => { percent(); flushing = flushing.then(flush).then(save).catch(() => {}); });
   try {
     if (fresh && p.total) await fh.truncate(p.total);
-    const parts = j.segs.map(s => segment(j, s, fh, sig));
+    const parts = j.segs.map(s => segment(j, s, fh, sig, m));
     try { await Promise.all(parts); } catch (e) { stop.abort(); await Promise.allSettled(parts); throw e; }
   } finally {
-    clearInterval(tick); await flushing;
+    m.stop(); percent(); await flushing;
     try { await flush(); } finally { await fh.close(); }
     save();
   }
-  let dest = path.join(j.dir, p.name);
-  for (let i = 1; fs.existsSync(dest); i++) { const x = path.parse(p.name); dest = path.join(j.dir, `${x.name} (${i})${x.ext}`); }
+  const free = () => { let dest = path.join(j.dir, p.name); for (let i = 1; fs.existsSync(dest); i++) { const x = path.parse(p.name); dest = path.join(j.dir, `${x.name} (${i})${x.ext}`); } return dest; };
+  let dest = free();
   try { fs.renameSync(file, dest); } catch (e) {
-    if (e.code !== 'EXDEV') throw e; // another drive: copy, then the temp folder is removed
-    try { await fs.promises.copyFile(file, dest, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== 'EEXIST') fs.rmSync(dest, { force: true }); throw e; }
+    if (e.code !== 'EXDEV') throw e; // another drive: copy under a temporary name, so a crash never leaves half a file that looks finished
+    const copy = path.join(j.dir, j.id + '.part');
+    try { await fs.promises.copyFile(file, copy); fs.renameSync(copy, dest = free()); } catch (e) { fs.rmSync(copy, { force: true }); throw e; }
   }
   j.file = dest;
 }
+async function sameBytes(j, url) { // no tag to compare: check the end of each downloaded piece against the new link
+  const fh = await fs.promises.open(path.join(tmpDir(j), 'data.part'), 'r').catch(() => null); if (!fh) return false;
+  try {
+    for (const s of j.saved || j.segs) {
+      const size = Math.min(s.pos - s.start, 65536), from = s.pos - size; if (!size) continue;
+      const r = await fetch(url, { headers: headers(j, `bytes=${from}-${s.pos - 1}`), signal: AbortSignal.timeout(STALL) });
+      if (r.status !== 206 || +r.headers.get('content-length') !== size) { await r.body?.cancel(); return false; }
+      const old = Buffer.alloc(size); await fh.read(old, 0, size, from);
+      if (!old.equals(Buffer.from(await r.arrayBuffer()))) return false;
+    }
+    return true;
+  } catch { return false; } finally { await fh.close(); }
+}
 const received = j => j.segs.reduce((a, s) => a + s.pos - s.start, 0);
 
-async function segment(j, s, fh, signal) {
+async function segment(j, s, fh, signal, m) {
   for (let tries = 0; s.end === null || s.pos <= s.end;) {
-    const before = s.pos;
+    const before = s.pos, quiet = new AbortController(), timer = setTimeout(() => quiet.abort(new TypeError('stalled')), STALL);
     try {
-      if (s.end === null) s.pos = 0;
-      const r = await fetch(j.url, { headers: headers(j, s.end === null ? 'bytes=0-' : `bytes=${s.pos}-${s.end}`), signal });
+      if (s.end === null) { s.pos = 0; await fh.truncate(0); }
+      const r = await fetch(j.url, { headers: headers(j, s.end === null ? 'bytes=0-' : `bytes=${s.pos}-${s.end}`), signal: AbortSignal.any([signal, quiet.signal]) });
       const from = /^bytes (\d+)-/.exec(r.headers.get('content-range') || '');
-      if (s.end === null ? !r.ok : r.status !== 206 || !from || +from[1] !== s.pos) { await r.body?.cancel(); throw new Error('السيرفر رد بكود ' + r.status); }
+      if (s.end === null ? !r.ok : r.status !== 206 || !from || +from[1] !== s.pos) { await r.body?.cancel(); throw Object.assign(new Error('السيرفر رد بكود ' + r.status), { final: s.end !== null && [401, 403, 404, 410].includes(r.status) && EXPIRED }); }
+      const total = +r.headers.get('content-range')?.split('/')[1];
+      if (s.end !== null && !same(j, total || j.total, tagOf(r))) { await r.body?.cancel(); throw Object.assign(new Error(CHANGED), { final: CHANGED }); } // two versions must never end up in one file
       for await (let chunk of r.body) {
+        timer.refresh();
         if (s.end !== null) chunk = chunk.subarray(0, s.end + 1 - s.pos);
-        for (let o = 0; o < chunk.length;) { const { bytesWritten } = await fh.write(chunk, o, chunk.length - o, s.pos); o += bytesWritten; s.pos += bytesWritten; }
+        for (let o = 0; o < chunk.length;) { const { bytesWritten } = await fh.write(chunk, o, chunk.length - o, s.pos); o += bytesWritten; s.pos += bytesWritten; m.got += bytesWritten; }
       }
       if (s.end === null) return;
-      if (s.pos <= s.end) throw new Error('الاتصال اتقطع');
+      if (s.pos <= s.end) throw new TypeError('short reply');
     } catch (e) {
       if (signal.aborted) throw e;
       tries = s.pos > before && s.end !== null ? 1 : tries + 1;
-      if (tries > 6) throw new Error('التحميل وقف: ' + e.message + '. دوس استكمال لما النت يرجع.');
-      await sleep(Math.min(1000 * 2 ** tries, 15000));
-      signal.throwIfAborted();
-    }
+      const offline = e instanceof TypeError; // fetch and dead connections; a server that answers with an error gets fewer chances
+      if (tries > (offline ? OFFLINE_TRIES : 6)) throw e.final ? new Error(e.final) : stopped(offline ? 'الاتصال اتقطع' : e.message);
+      await sleep(Math.min(1000 * 2 ** tries, RETRY), signal);
+    } finally { clearTimeout(timer); }
   }
 }
 
@@ -149,7 +211,7 @@ const COMMON = ['--ignore-config', '--encoding', 'utf-8', '--no-playlist', '--js
 const formatArgs = q => q === 'mp3' ? ['-x', '--audio-format', 'mp3']
   : ['--merge-output-format', 'mp4/mkv', '-S', (q === 'best' ? 'res' : 'res:' + q) + ',fps,vcodec:h264,acodec:m4a']; // h264 plays everywhere, AV1 does not
 const needEngine = () => { if (!fs.existsSync(YT)) throw new Error('محرك المواقع مش متثبت. اقفل البرنامج وافتحه تاني.'); };
-const killTree = c => spawn('taskkill', ['/PID', String(c.pid), '/T', '/F'], { windowsHide: true });
+const killTree = c => (process.platform === 'win32' ? spawn('taskkill', ['/PID', String(c.pid), '/T', '/F'], { windowsHide: true }) : c.kill());
 function explain(err, url) {
   if (/403/.test(err) && /behance\.net/.test(url)) return 'بيهانس مش بيسمح بالتحميل من لينك الصفحة. شغّل الفيديو في Chrome ودوس زرار «حمّل الفيديو» اللي فوقه.';
   return /DRM/i.test(err) ? 'الفيديو محمي بـ DRM ومش هينفع يتحمّل.' : err;
@@ -159,8 +221,8 @@ function ytdlp(j, signal) {
   const args = [...COMMON, ...formatArgs(j.quality), '--newline', '--progress', '--no-simulate', '--continue',
     '-N', String(CONNECTIONS), '--retries', '20', '--fragment-retries', '20',
     '-P', 'home:' + j.dir, '-P', 'temp:' + tmpDir(j), '--windows-filenames', '-o', j.pageTitle ? `${clean(j.pageTitle).slice(0, 100).trim().replace(/%/g, '%%')} [${j.id.slice(0, 4)}].%(ext)s` : '%(title).120B [%(id)s].%(ext)s',
-    '--print', 'before_dl:@T@%(title)s', '--print', 'after_move:@F@%(filepath)s',
-    '--progress-template', 'download:@P@%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s'];
+    '--print', 'before_dl:@T@%(title)s', '--print', 'before_dl:@S@%(playlist_autonumber|1)s|%(n_entries|1)s|%(requested_formats.:.{filesize,filesize_approx})j|%(filesize,filesize_approx|0)s', '--print', 'after_move:@F@%(filepath)s',
+    '--progress-template', 'download:@P@%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.fragment_count)s|%(progress.filename)s'];
   if (j.referer) args.push('--referer', j.referer);
   args.push('--', j.url);
   return new Promise((resolve, reject) => {
@@ -168,19 +230,34 @@ function ytdlp(j, signal) {
     const kill = () => killTree(c);
     signal.addEventListener('abort', kill, { once: true });
     if (signal.aborted) kill();
-    let err = '';
+    let err = '', m = null;
+    // one video is usually two downloads, picture then sound: plan holds their expected sizes, seen what each has so far
+    let plan = [0], video = [1, 1], seen = [], before = 0;
     const line = l => {
       const v = l.slice(3);
       if (l.startsWith('@T@')) j.title = j.pageTitle || v;
       else if (l.startsWith('@F@')) j.file = v;
+      else if (l.startsWith('@S@')) {
+        const [i, n, list, one] = v.split('|'), size = f => f.filesize || f.filesize_approx || 0;
+        before += seen.reduce((a, s) => a + s.have, 0); seen = []; video = [+i || 1, +n || 1]; plan = [+one || 0];
+        try { const p = JSON.parse(list); if (p.length) plan = p.map(size); } catch {}
+      }
       else if (l.startsWith('@P@')) {
-        const [done, total, est, speed, eta] = v.split('|').map(x => parseFloat(x) || 0);
-        j.total = total || est; j.percent = j.total ? Math.min(100, done / j.total * 100) : 0; j.speed = speed; j.eta = eta || null;
+        const f = v.split('|'), [done, total, est, frags] = f.map(x => parseFloat(x) || 0), name = f.slice(4).join('|'), have = done || total; // no count: this stream was finished in an earlier run
+        let s = seen.find(s => s.name === name);
+        // the first line of a stream includes what an earlier run downloaded, so counting starts after it
+        if (!s) { seen.push(s = { name, have }); m ||= meter(j, save); } else { m.got += Math.max(0, have - s.have); s.have = have; }
+        s.size = total || plan[seen.indexOf(s)] || est;
+        const n = Math.max(plan.length, seen.length), sizes = Array.from({ length: n }, (_, i) => seen[i]?.size || plan[i] || 0), got = seen.reduce((a, s) => a + s.have, 0);
+        const whole = sizes.every(Boolean) ? sizes.reduce((a, b) => a + b, 0) : 0, part = whole ? got / whole : (seen.length - 1 + (s.size ? s.have / s.size : 0)) / n;
+        j.received = before + got; j.total = video[1] > 1 ? 0 : whole; j.percent = Math.min(100, (video[0] - 1 + part) / video[1] * 100);
+        if (frags) j.noResume = false; // finished pieces are kept whatever the server supports; for a single file only the site knows
       } else if (l.startsWith('ERROR')) err = l;
     };
     for (const s of [c.stdout, c.stderr]) require('readline').createInterface({ input: s }).on('line', line);
     c.on('error', reject);
     c.on('close', code => {
+      m?.stop();
       signal.removeEventListener('abort', kill);
       if (code === 0 && !signal.aborted) return resolve();
       reject(new Error(explain(err, j.url) || 'المحرك وقف بكود ' + code));
@@ -227,7 +304,7 @@ function request({ url, quality, referer, title }) {
   return { id: crypto.randomUUID(), url, title: title ? String(title) : url, pageTitle: title ? String(title) : '', referer: web(referer) ? referer : '', quality: okQuality(quality) };
 }
 const okQuality = q => (['1080', '720', '480', 'mp3'].includes(q) ? q : 'best');
-const enqueue = p => jobs.push({ id: p.id, url: p.url, title: p.title, pageTitle: p.pageTitle, referer: p.referer, quality: p.quality, dir: p.dir || folder, status: 'queued', percent: 0 });
+const enqueue = p => jobs.push({ id: p.id, url: p.url, title: p.title, pageTitle: p.pageTitle, referer: p.referer, quality: p.quality, dir: p.dir || folder, status: 'queued', percent: 0, addedAt: Date.now(), bytes: 0, activeMs: 0 });
 
 let picking = false;
 async function pickFolder(start) {
@@ -257,7 +334,22 @@ const show = (mode, file, arg = '') => spawn('powershell.exe', ['-NoProfile', '-
 const actions = {
   add(b) { enqueue(request(b)); },
   pause({ id }) { const j = jobs.find(j => j.id === id); if (j && ['running', 'queued'].includes(j.status)) { j.status = 'paused'; active.get(id)?.abort(); } },
-  resume({ id }) { const j = jobs.find(j => j.id === id); if (j && ['paused', 'error'].includes(j.status)) j.status = 'queued'; },
+  resume({ id }) { const j = jobs.find(j => j.id === id); if (j && ['paused', 'error'].includes(j.status)) { j.status = 'queued'; j.errorCode = null; } },
+  pauseAll() { for (const j of jobs) actions.pause(j); },
+  resumeAll() { for (const j of jobs) actions.resume(j); },
+  clearDone() { jobs = jobs.filter(j => j.status !== 'done'); }, // list only, files stay
+  async relink({ id, url }) { // a new link for the same file, then carry on; refuses rather than risk the part already downloaded
+    const find = () => { const j = jobs.find(j => j.id === id); if (!j || j.status === 'done') throw new Error('التحميل ده خلص أو اتمسح من القايمة.'); return j; };
+    const j = find(), n = request({ url, referer: j.referer });
+    if (j.segs) {
+      const p = await probe(n, AbortSignal.timeout(STALL)).catch(() => null);
+      if (!p) throw new Error('اللينك الجديد مش شغال أو مش لينك ملف مباشر. اللي نزل محفوظ زي ما هو.');
+      if (!p.total || !j.total) throw new Error('السيرفر ده مش بيقبل الاستكمال، فاللينك متغيّرش. اللي نزل محفوظ زي ما هو.');
+      if (!same(j, p.total, p.tag) || !(j.tag && p.tag || await sameBytes(j, n.url))) throw new Error('اللينك الجديد لملف تاني غير اللي بيتحمّل، فاللينك متغيّرش. اللي نزل محفوظ زي ما هو.');
+      find().tag = p.tag;
+    } else if (active.has(id) || receivedBytes(j) !== 0) throw new Error('التحميل ده جاي من صفحة موقع، ومينفعش أتأكد إن اللينك الجديد لنفس الفيديو. اللي نزل محفوظ زي ما هو، وضيف اللينك كتحميل جديد.');
+    j.url = n.url; actions.resume(j);
+  },
   remove({ id }) { // finished files stay on disk
     const j = jobs.find(j => j.id === id); if (!j) return;
     jobs = jobs.filter(x => x !== j);
@@ -322,7 +414,7 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/') return page('index.html');
     if (req.method === 'GET' && req.url.split('?')[0] === '/confirm') return page('confirm.html');
     if (req.method === 'GET' && req.url === '/api/jobs') return send(200, { engine: fs.existsSync(YT), linked, out: folder, extension: path.join(__dirname, 'extension'),
-      jobs: jobs.map(({ id, title, status, percent, speed, eta, total, error, noResume }) => ({ id, title, status, percent, speed, eta, total, error, noResume })) });
+      jobs: jobs.map(view) });
     const act = req.url.replace('/api/', '');
     if (req.method !== 'POST' || !Object.hasOwn(actions, act)) return send(404, { error: 'not found' });
     if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(415, { error: 'json only' });
