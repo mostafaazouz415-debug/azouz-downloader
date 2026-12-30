@@ -1,10 +1,10 @@
 # Test and build the installer on Windows for every push to a work branch: the installer is a run artifact.
-# A tag such as v2.1 does the same, and only if every test passes publishes that installer as the latest release.
+# "Run workflow" on main does the same, and only if every test passes publishes that installer as the latest release.
 name: build
 on:
   push:
     branches-ignore: [main]
-    tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -36,7 +36,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: windows
     runs-on: ubuntu-latest
     permissions:
@@ -48,6 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
+          v=$(grep -oP 'Ver = "\K[0-9.]+' app/Setup.cs)
           gh run download ${{ github.run_id }} -n Azouz-Downloader-Setup
-          { cat "docs/releases/$GITHUB_REF_NAME.md"; echo; echo "SHA-256: \`$(sha256sum Azouz-Downloader-Setup.exe | cut -d' ' -f1)\`"; } > /tmp/notes.md
-          gh release create "$GITHUB_REF_NAME" Azouz-Downloader-Setup.exe --verify-tag --latest --title "Azouz Downloader ${GITHUB_REF_NAME#v}" --notes-file /tmp/notes.md
+          { cat "docs/releases/v$v.md"; echo; echo "SHA-256: \`$(sha256sum Azouz-Downloader-Setup.exe | cut -d' ' -f1)\`"; } > /tmp/notes.md
+          gh release create "v$v" Azouz-Downloader-Setup.exe --target "$GITHUB_SHA" --latest --title "Azouz Downloader $v" --notes-file /tmp/notes.md
