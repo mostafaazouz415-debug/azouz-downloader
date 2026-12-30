@@ -77,7 +77,7 @@ static class Launcher {
     var b = Browser();
     if (b == null) { Process.Start(Url); return; }
     // own profile: a clean window, separate from the user's browser
-    window = Process.Start(new ProcessStartInfo(b, "--app=" + Url + " --user-data-dir=\"" + Path.Combine(Dir, ".window") + "\" --no-first-run --no-default-browser-check --disable-sync --disable-features=Translate,msEdgeTranslate --window-size=1000,760") { UseShellExecute = false });
+    window = Process.Start(new ProcessStartInfo(b, "--app=" + Url + " --user-data-dir=\"" + Path.Combine(Dir, ".window") + "\" --no-first-run --no-default-browser-check --disable-sync --disable-features=Translate,msEdgeTranslate --window-size=1120,760") { UseShellExecute = false });
   }
   static void Update() {
     Balloon(T("بحدّث محرك المواقع...", "Updating the site engine..."));
